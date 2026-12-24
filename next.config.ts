@@ -1,6 +1,6 @@
 import type { NextConfig } from "next";
 
-import { GA_ID, META_PIXEL_ID } from "./lib/config/app";
+import { GA_ID, MEDIA_PUBLIC_URL, META_PIXEL_ID } from "./lib/config/app";
 
 const DEV = process.env.NODE_ENV !== "production";
 const origin = (u: string | undefined) => {
@@ -13,10 +13,8 @@ const origin = (u: string | undefined) => {
 const list = (...xs: (string | null | false | undefined)[]) => xs.filter(Boolean).join(" ");
 
 /* Only the outside hosts the site really uses; analytics hosts only when their IDs are set. */
-/** Where pictures are served: the R2 domain, or /dev-media on a computer without R2 keys. */
-const MEDIA_URL =
-  process.env.NEXT_PUBLIC_MEDIA_URL ||
-  (!DEV || process.env.R2_ACCESS_KEY_ID ? "https://media.oneplush.lk" : "/dev-media");
+/** Where pictures are served: the R2 address, or /dev-media on a computer without R2 keys. */
+const MEDIA_URL = !DEV || process.env.R2_ACCESS_KEY_ID ? MEDIA_PUBLIC_URL : "/dev-media";
 const MEDIA = origin(MEDIA_URL);
 const R2_UPLOAD = process.env.R2_ACCOUNT_ID ? `https://${process.env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com` : null;
 const GA = !!GA_ID;

@@ -11,6 +11,13 @@ export const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || (PROD ? "https://one
 /** MongoDB database name (the cluster itself is MONGODB_URI in .env). */
 export const dbName = () => process.env.MONGODB_DB || "One-Plush";
 
+/**
+ * Public address of the pictures bucket (oneplush-media). Images are stored by key only,
+ * so changing this moves every picture at once.
+ * TEMPORARY while oneplush.lk is not live yet; at launch change it to "https://media.oneplush.lk".
+ */
+export const MEDIA_PUBLIC_URL = "https://oneplush-media.tenxcreative.com";
+
 /** Cloudflare R2 buckets: public pictures (served at media.oneplush.lk) and private raw uploads. */
 export const R2_PUBLIC_BUCKET = "oneplush-media";
 export const R2_INCOMING_BUCKET = "oneplush-incoming";

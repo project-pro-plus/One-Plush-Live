@@ -69,7 +69,8 @@ Rules (12A):
 
 1. **Create two buckets:**
    - `oneplush-media`: public.
-     - Settings → Custom Domains → connect `media.oneplush.lk`.
+     - Settings → Custom Domains → connect the address in `MEDIA_PUBLIC_URL` (`lib/config/app.ts`).
+       Until oneplush.lk is live this is `oneplush-media.tenxcreative.com`; at launch connect `media.oneplush.lk` and change `MEDIA_PUBLIC_URL`.
      - Do **not** enable the r2.dev URL.
    - `oneplush-incoming`: private, no public access.
      - Settings → Object lifecycle rules → _Delete objects 1 day after upload_.
@@ -81,7 +82,12 @@ Rules (12A):
    ```json
    [
      {
-       "AllowedOrigins": ["https://oneplush.lk", "https://www.oneplush.lk", "http://localhost:3000"],
+       "AllowedOrigins": [
+         "https://oneplush.lk",
+         "https://www.oneplush.lk",
+         "https://oneplushlive.tenxcreative.com",
+         "http://localhost:3000"
+       ],
        "AllowedMethods": ["PUT"],
        "AllowedHeaders": ["content-type"],
        "MaxAgeSeconds": 3600
@@ -89,10 +95,10 @@ Rules (12A):
    ]
    ```
 
-   Remove `localhost` once development is finished.
+   Remove `localhost` and the tenxcreative.com address once development is finished.
 
 4. **Cache rule** (Cloudflare → Caching → Cache Rules):
-   - Condition: hostname equals `media.oneplush.lk`.
+   - Condition: hostname equals the pictures address (`oneplush-media.tenxcreative.com` for now, `media.oneplush.lk` at launch).
    - Action: _Eligible for cache_, Edge TTL = respect origin. Origin already sends `max-age=31536000, immutable`.
 5. Put `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY` in Vercel. With them the site uses R2 by itself; bucket names are in `lib/config/app.ts`.
 

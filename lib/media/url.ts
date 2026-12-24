@@ -7,6 +7,7 @@
  */
 import type { ImageLoaderProps } from "next/image";
 import { MEDIA_WIDTHS, type SlotId } from "@/lib/media/slots";
+import { MEDIA_PUBLIC_URL } from "@/lib/config/app";
 
 /** What the database stores for an uploaded image (embedded on products, banners …). */
 export type MediaAsset = {
@@ -26,13 +27,13 @@ export type MediaAsset = {
 
 /**
  * Public base URL for media.
- * - Production: the R2 custom domain (https://media.oneplush.lk), cached 1 year by Cloudflare.
+ * - Production: the R2 custom domain (MEDIA_PUBLIC_URL in lib/config/app.ts), cached 1 year by Cloudflare.
  * - Development without R2 keys: served by /dev-media.
  * next.config.ts works this out and passes it in as NEXT_PUBLIC_MEDIA_URL.
  */
 export const MEDIA_BASE = (
-  process.env.NEXT_PUBLIC_MEDIA_URL ||
-  (process.env.NODE_ENV === "production" ? "https://media.oneplush.lk" : "/dev-media")
+  process.env.NEXT_PUBLIC_MEDIA_URL || // set by next.config.ts from lib/config/app.ts
+  (process.env.NODE_ENV === "production" ? MEDIA_PUBLIC_URL : "/dev-media")
 ).replace(/\/$/, "");
 
 export function variantUrl(key: string, width: number) {

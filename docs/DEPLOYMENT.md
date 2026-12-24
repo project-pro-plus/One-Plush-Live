@@ -51,7 +51,7 @@ computer and on Vercel Preview deployments.
 ## 3. Cloudflare R2 (images)
 
 1. Create two buckets: `oneplush-media` (public) and `oneplush-incoming` (private).
-2. `oneplush-media` → Settings → Custom Domains → `media.oneplush.lk`. Add a Cache Rule: cache everything, edge TTL 1 year (file names never change).
+2. `oneplush-media` → Settings → Custom Domains → the address in `MEDIA_PUBLIC_URL` (`lib/config/app.ts`): `oneplush-media.tenxcreative.com` while testing. **At launch:** connect `media.oneplush.lk` and change `MEDIA_PUBLIC_URL` to it. Add a Cache Rule: cache everything, edge TTL 1 year (file names never change).
 3. `oneplush-incoming` → Settings → CORS: allow `PUT` from `https://oneplush.lk`, header `Content-Type`. Add a lifecycle rule to delete objects after 1 day.
 4. Create the API token (step 1 table) and fill the `R2_*` variables. Details: [IMAGE-GUIDE.md](IMAGE-GUIDE.md).
 
