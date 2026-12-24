@@ -67,7 +67,11 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
-  env: { NEXT_PUBLIC_MEDIA_URL: MEDIA_URL },
+  env: {
+    NEXT_PUBLIC_MEDIA_URL: MEDIA_URL,
+    // The Turnstile site key is public; either name works (the browser gets it at build time).
+    NEXT_PUBLIC_TURNSTILE_SITE_KEY: process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || process.env.TURNSTILE_SITE_KEY || "",
+  },
   poweredByHeader: false,
   reactStrictMode: true,
 

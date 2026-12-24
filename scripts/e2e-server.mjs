@@ -18,6 +18,7 @@ const env = {
   PAYHERE_MERCHANT_SECRET: "e2e-only",
   // Turnstile off for the test server (no keys = no challenge).
   NEXT_PUBLIC_TURNSTILE_SITE_KEY: "",
+  TURNSTILE_SITE_KEY: "",
   TURNSTILE_SECRET_KEY: "",
   UPSTASH_REDIS_REST_URL: "",
   // Practice addresses (example.com) must never be really emailed: keep mail in .mail/.

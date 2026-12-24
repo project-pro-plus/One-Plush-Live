@@ -91,6 +91,14 @@ export function Turnstile({
     };
   }, [action]);
 
-  if (!TURNSTILE_SITE_KEY) return null;
+  if (!TURNSTILE_SITE_KEY) {
+    // A live site refuses protected forms without the bot check, so say why instead of failing silently.
+    if (process.env.NODE_ENV !== "production") return null;
+    return (
+      <p role="alert" className="text-sm text-danger">
+        The security check isn’t set up yet, so this form can’t be sent. Please contact us on WhatsApp.
+      </p>
+    );
+  }
   return <div ref={el} className="min-h-0 empty:hidden" />;
 }
