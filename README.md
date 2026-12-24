@@ -1,4 +1,4 @@
-# ONE PLUSH — oneplush.lk
+# ONE PLUSH — oneplush.lk (re-deploy)
 
 Luxury beauty e-commerce for Sri Lanka: storefront + admin dashboard.
 Next.js 16 · MongoDB Atlas · Cloudflare R2 · Tailwind CSS v4 + shadcn/ui · PayHere · Pronto Lanka.
