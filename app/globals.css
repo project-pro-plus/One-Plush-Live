@@ -1,0 +1,316 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+/* Single light theme (champagne). shadcn/ui ships `dark:` classes; binding the variant to a
+   `.dark` class we never set keeps them off, even when the visitor's OS is in dark mode. */
+@custom-variant dark (&:is(.dark *));
+
+/* ════════════════════════════════════════════════════════════════════
+   ONE PLUSH design tokens — one fixed theme (no accent / dark-mode switching)
+   Raw brand palette — values matched to the approved sample site
+   (oneplush.tenxcreative.com: --ivory #faf7f2, --ink #1a1715,
+   --champagne #c9a96e, --line #e7e1d8, --taupe #8c7b6b …).
+   ════════════════════════════════════════════════════════════════════ */
+:root {
+  /* Neutrals */
+  --op-cream: #faf7f2; /* page background (sample theme-color) */
+  --op-ivory: #fffdf9; /* cards / raised surfaces */
+  --op-sand: #ede6dc; /* section bands */
+  --op-line: #e7e1d8; /* 1px borders, dividers */
+  --op-stone: #b9ae9f; /* decorative only — fails AA for text */
+  --op-taupe: #8c7b6b; /* large/secondary text only */
+  --op-taupe-strong: #6e5f51; /* small secondary text (AA on cream: 5.9:1) */
+  --op-espresso: #2b2522;
+  --op-ink: #1a1715; /* primary text + primary buttons */
+  --op-blush: #ead9d2;
+
+  /* Accents */
+  --op-champagne: #c9a96e;
+  --op-champagne-deep: #8a6d3b; /* champagne that passes AA as text on cream */
+
+  /* Status */
+  --op-success: #3f6b4e; /* "In stock" */
+  --op-preorder: #9a6b3f;
+  --op-danger: #a8473e;
+
+  /* ── Semantic layer (what components use) ── */
+  --brand-accent: var(--op-champagne); /* badges, hover lines, focus rings */
+  --brand-accent-text: var(--op-champagne-deep); /* accent used as text on light bg */
+  --brand-accent-contrast: var(--op-ink); /* text placed ON the accent */
+  --promo-bg: var(--op-ink);
+  --promo-fg: var(--op-cream);
+  --footer-bg: var(--op-cream);
+  --footer-fg: var(--op-ink);
+  --footer-muted: var(--op-taupe-strong);
+  --footer-line: var(--op-line);
+
+  /* shadcn/ui semantic tokens mapped to the brand */
+  --radius: 0.125rem; /* 2px — editorial, near-square corners */
+  --background: var(--op-cream);
+  --foreground: var(--op-ink);
+  --card: var(--op-ivory);
+  --card-foreground: var(--op-ink);
+  --popover: var(--op-ivory);
+  --popover-foreground: var(--op-ink);
+  --primary: var(--op-ink);
+  --primary-foreground: var(--op-cream);
+  --secondary: var(--op-sand);
+  --secondary-foreground: var(--op-ink);
+  --muted: var(--op-sand);
+  --muted-foreground: var(--op-taupe-strong);
+  --accent: var(--op-sand);
+  --accent-foreground: var(--op-ink);
+  --destructive: var(--op-danger);
+  --border: var(--op-line);
+  --input: var(--op-line);
+  --ring: var(--op-champagne);
+
+  --header-h: 4.5rem;
+  /* Full header height incl. the desktop nav row (used to tuck the hero under it) */
+  --header-total: var(--header-h);
+  --ease-lux: cubic-bezier(0.22, 1, 0.36, 1);
+}
+@media (min-width: 64rem) {
+  :root {
+    --header-total: calc(var(--header-h) + 2.75rem + 1px);
+  }
+}
+
+@theme inline {
+  /* Fonts (next/font variables set on <html>) */
+  --font-sans: var(--font-manrope), ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-cormorant), "Cormorant Garamond", Georgia, serif;
+
+  /* Brand palette as Tailwind colours: bg-cream, text-ink, border-line … */
+  --color-cream: var(--op-cream);
+  --color-ivory: var(--op-ivory);
+  --color-sand: var(--op-sand);
+  --color-line: var(--op-line);
+  --color-stone: var(--op-stone);
+  --color-taupe: var(--op-taupe);
+  --color-taupe-strong: var(--op-taupe-strong);
+  --color-espresso: var(--op-espresso);
+  --color-ink: var(--op-ink);
+  --color-blush: var(--op-blush);
+  --color-champagne: var(--op-champagne);
+  --color-champagne-deep: var(--op-champagne-deep);
+  --color-success: var(--op-success);
+  --color-preorder: var(--op-preorder);
+  --color-danger: var(--op-danger);
+
+  --color-brand-accent: var(--brand-accent);
+  --color-brand-accent-text: var(--brand-accent-text);
+  --color-brand-accent-contrast: var(--brand-accent-contrast);
+  --color-promo: var(--promo-bg);
+  --color-promo-foreground: var(--promo-fg);
+  --color-footer: var(--footer-bg);
+  --color-footer-foreground: var(--footer-fg);
+  --color-footer-muted: var(--footer-muted);
+  --color-footer-line: var(--footer-line);
+
+  /* shadcn semantic colours */
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --radius-sm: calc(var(--radius) * 0.5);
+  --radius-md: var(--radius);
+  --radius-lg: calc(var(--radius) * 2);
+  --radius-xl: calc(var(--radius) * 2);
+
+  --ease-lux: cubic-bezier(0.22, 1, 0.36, 1);
+
+  --animate-marquee: op-marquee 45s linear infinite;
+  --animate-fade-up: op-fade-up 0.9s var(--ease-lux) both;
+}
+
+@keyframes op-marquee {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+@keyframes op-progress {
+  from {
+    width: 0;
+  }
+  to {
+    width: 100%;
+  }
+}
+@keyframes op-fade-up {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 18px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    -webkit-text-size-adjust: 100%;
+    scroll-padding-top: calc(var(--header-h) + 3rem);
+  }
+  body {
+    @apply bg-background font-sans text-foreground antialiased;
+    font-feature-settings: "kern", "liga";
+    text-rendering: optimizeLegibility;
+  }
+  h1,
+  h2,
+  h3,
+  h4 {
+    @apply font-serif font-light tracking-[-0.01em] text-balance;
+  }
+  /* Visible, on-brand focus ring for keyboard users (WCAG 2.2 focus appearance) */
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 3px;
+  }
+  ::selection {
+    background: var(--op-blush);
+    color: var(--op-ink);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+@layer components {
+  /* Small uppercase label above headings ("A SRINA PALACE HOUSE" style) */
+  .eyebrow {
+    @apply text-[0.6875rem] font-medium tracking-[0.22em] uppercase;
+  }
+  /* Display heading with one italic emphasised word: <h2 class="display">Beauty, <em>curated</em></h2> */
+  .display em {
+    @apply font-normal italic;
+    color: var(--brand-accent-text);
+  }
+  /* Underline that draws in from the left on hover */
+  .link-lux {
+    background-image: linear-gradient(currentColor, currentColor);
+    background-size: 0% 1px;
+    background-position: 0 100%;
+    background-repeat: no-repeat;
+    transition: background-size 0.5s var(--ease-lux);
+  }
+  .link-lux:hover,
+  .link-lux:focus-visible {
+    background-size: 100% 1px;
+  }
+  /* Subtle paper/linen grain — pure CSS + inline SVG, no image file */
+  .grain {
+    position: relative;
+    isolation: isolate;
+  }
+  .grain::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    opacity: 0.35;
+    mix-blend-mode: multiply;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.42 0 0 0 0 0.36 0 0 0 0 0.3 0 0 0 .09 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+  }
+  .grain-light::after {
+    mix-blend-mode: screen;
+    opacity: 0.25;
+  }
+  .container-lux {
+    @apply mx-auto w-full max-w-[90rem] px-5 sm:px-8 lg:px-12;
+  }
+  /* Horizontal scroller without a visible scrollbar (arrows/swipe instead) */
+  .scroll-row {
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  .scroll-row::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/* Rich text: admin editor and the storefront pages it feeds. */
+@layer components {
+  .prose-admin,
+  .prose-lux {
+    & > * + * {
+      margin-top: 0.85em;
+    }
+    & h2 {
+      font-family: var(--font-serif);
+      font-size: 1.6em;
+      line-height: 1.2;
+      margin-top: 1.4em;
+    }
+    & h3 {
+      font-family: var(--font-sans);
+      font-size: 0.78em;
+      font-weight: 500;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      margin-top: 1.6em;
+    }
+    & ul {
+      list-style: disc;
+      padding-left: 1.25em;
+    }
+    & ol {
+      list-style: decimal;
+      padding-left: 1.25em;
+    }
+    & li + li {
+      margin-top: 0.35em;
+    }
+    & a {
+      text-decoration: underline;
+      text-underline-offset: 4px;
+    }
+    & blockquote {
+      border-left: 2px solid var(--op-champagne);
+      padding-left: 1em;
+      font-family: var(--font-serif);
+      font-size: 1.25em;
+      font-style: italic;
+    }
+    & hr {
+      border-color: var(--op-line);
+    }
+  }
+  .prose-lux {
+    font-size: 0.97rem;
+    line-height: 1.75;
+    color: var(--op-espresso);
+  }
+}

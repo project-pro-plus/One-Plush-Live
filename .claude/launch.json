@@ -1,0 +1,17 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "oneplush-dev",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["run", "dev"],
+      "port": 3000
+    },
+    {
+      "name": "oneplush-checkout-test",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["scripts/dev-sandbox.mjs"],
+      "port": 3006
+    }
+  ]
+}

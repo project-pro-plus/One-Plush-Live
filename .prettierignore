@@ -1,0 +1,11 @@
+node_modules
+.next
+package-lock.json
+public
+assets
+next-env.d.ts
+.mail
+.media
+e2e/report
+e2e/results
+e2e/.auth
