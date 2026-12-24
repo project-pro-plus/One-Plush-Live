@@ -1,5 +1,5 @@
 import "server-only";
-import DOMPurify from "isomorphic-dompurify";
+import sanitizeHtml from "sanitize-html";
 
 const TAGS = [
   "p",
@@ -27,16 +27,27 @@ const TAGS = [
  */
 export function cleanHtml(html: string | null | undefined): string {
   if (!html) return "";
-  const clean = DOMPurify.sanitize(html, {
-    ALLOWED_TAGS: TAGS,
-    ALLOWED_ATTR: ["href"],
-    ALLOWED_URI_REGEXP: /^(?:https?:|mailto:|tel:|\/(?!\/)|#)/i,
+  const clean = sanitizeHtml(html, {
+    allowedTags: TAGS,
+    allowedAttributes: { a: ["href", "target", "rel"] },
+    // Only web, email and phone links, or links within this site ("/…", "#…").
+    allowedSchemes: ["http", "https", "mailto", "tel"],
+    allowedSchemesAppliedToAttributes: ["href"],
+    allowProtocolRelative: false,
+    // Script, style and similar blocks are dropped with everything inside them.
+    nonTextTags: ["script", "style", "textarea", "option", "noscript", "iframe", "object", "embed", "svg", "math"],
+    transformTags: {
+      // Links to other sites open safely in a new tab; links within the site keep only href.
+      a: (tagName, attribs): sanitizeHtml.Tag => {
+        const href = attribs.href ?? "";
+        if (/^https?:/i.test(href)) {
+          return { tagName, attribs: { href, target: "_blank", rel: "noopener noreferrer nofollow" } };
+        }
+        return { tagName, attribs: href ? { href } : {} };
+      },
+    },
   });
-  // Links to other sites open safely in a new tab.
-  return clean
-    .replace(/<a href="(https?:[^"]*)">/g, '<a href="$1" target="_blank" rel="noopener noreferrer nofollow">')
-    .replace(/<p><\/p>/g, "")
-    .trim();
+  return clean.replace(/<p><\/p>/g, "").trim();
 }
 
 /** Plain text (for descriptions, search and meta tags). */
