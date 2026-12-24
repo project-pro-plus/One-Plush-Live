@@ -20,7 +20,7 @@ node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
 | `MONGODB_URI`                                               | yes                | Atlas connection string (Atlas → Connect → Drivers)                                                                        |
 | `ENCRYPTION_KEY`                                            | yes (live)         | random secret. Protects order links, sign-in codes and upload tokens. **Never change it after launch**                     |
 | `CRON_SECRET`                                               | yes (live)         | random secret. Vercel sends it to the scheduled jobs                                                                       |
-| `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | yes (live)         | Cloudflare R2 token with Object Read & Write on both buckets. With them, pictures go to R2 by themselves                   |
+| `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | yes (live)         | Cloudflare R2 token with Object Read & Write on the `oneplush-media` bucket. With them, pictures go to R2 by themselves    |
 | `PAYHERE_MERCHANT_ID`, `PAYHERE_MERCHANT_SECRET`            | yes                | PayHere → Settings → Domains & Credentials (the secret is per domain)                                                      |
 | `PAYHERE_APP_ID`, `PAYHERE_APP_SECRET`                      | optional           | PayHere → Settings → API Keys; lets the admin check a payment with PayHere                                                 |
 | `RESEND_API_KEY`                                            | this **or** Gmail  | Resend → API Keys, after verifying oneplush.lk                                                                             |
@@ -38,22 +38,34 @@ required for the live site (sign-in codes). With Gmail, emails come **from the G
 any other From address), shown as "ONE PLUSH"; replies still go to `MAIL_REPLY_TO`. Google allows about 2,000 emails a
 day per Workspace mailbox. For launch, Resend from oneplush.lk looks more trustworthy and reaches inboxes more reliably.
 
-**PayHere mode** is automatic: real payments on the live site (Vercel Production), PayHere's test system on your
-computer and on Vercel Preview deployments.
+**PayHere mode** is automatic: real payments only when the site address is oneplush.lk, PayHere's test system
+otherwise (your computer and the dev address).
 
 ## 2. Domain and Vercel
 
 1. Point oneplush.lk's nameservers to Cloudflare.
-2. Vercel → New Project → import the repository. Framework: Next.js. Add all variables above for **Production**.
-3. Vercel → Domains: add `oneplush.lk` and `www.oneplush.lk` (redirect www → apex). In Cloudflare DNS set those records to **DNS only** (grey cloud), as Vercel asks.
-4. **Scheduled jobs** (`vercel.json`): stock release every 15 minutes and abandoned-bag reminders hourly. The 15-minute schedule needs the **Vercel Pro** plan; on Hobby, change it to once a day (`0 3 * * *`) — unpaid bank-transfer orders then release their stock up to a day later.
+2. One Vercel project, one deployment, two domains (both on **Production**):
+   - `oneplushlive.tenxcreative.com` (now, for testing) and `oneplush.lk` + `www.oneplush.lk` (redirect www → apex).
+   - In Cloudflare DNS set the oneplush.lk records to **DNS only** (grey cloud), as Vercel asks.
+3. The **site address** decides links in emails, PayHere return links, canonical URLs, the pictures address and
+   the PayHere mode (`lib/config/app.ts`):
+   - Now: `NEXT_PUBLIC_SITE_URL=https://oneplushlive.tenxcreative.com` → PayHere sandbox,
+     pictures from `oneplush-media.tenxcreative.com`.
+   - **At launch:** delete `NEXT_PUBLIC_SITE_URL` (or set it to `https://oneplush.lk`) and redeploy → real PayHere
+     payments (put the live merchant ID and secret in), pictures from `media.oneplush.lk`.
+   - Both domains keep working either way; they share the same database and pictures.
+4. Add every secret in Vercel → Settings → Environment Variables (Production).
+5. **Scheduled jobs** (`vercel.json`): stock release every 15 minutes and abandoned-bag reminders hourly. The 15-minute schedule needs the **Vercel Pro** plan; on Hobby, change it to once a day (`0 3 * * *`) — unpaid bank-transfer orders then release their stock up to a day later.
 
 ## 3. Cloudflare R2 (images)
 
-1. Create two buckets: `oneplush-media` (public) and `oneplush-incoming` (private).
-2. `oneplush-media` → Settings → Custom Domains → the address in `MEDIA_PUBLIC_URL` (`lib/config/app.ts`): `oneplush-media.tenxcreative.com` while testing. **At launch:** connect `media.oneplush.lk` and change `MEDIA_PUBLIC_URL` to it. Add a Cache Rule: cache everything, edge TTL 1 year (file names never change).
-3. `oneplush-incoming` → Settings → CORS: allow `PUT` from `https://oneplush.lk`, header `Content-Type`. Add a lifecycle rule to delete objects after 1 day.
-4. Create the API token (step 1 table) and fill the `R2_*` variables. Details: [IMAGE-GUIDE.md](IMAGE-GUIDE.md).
+One bucket, `oneplush-media`; full steps in [IMAGE-GUIDE.md](IMAGE-GUIDE.md#cloudflare-r2-setup-one-time).
+
+1. Custom Domains → connect **both** `oneplush-media.tenxcreative.com` (dev site, local) and `media.oneplush.lk`
+   (live shop). The code picks the right one from the site address (`MEDIA_PUBLIC_URL` in `lib/config/app.ts`).
+2. CORS: [r2-cors.json](r2-cors.json). Optional: lifecycle rule with prefix `incoming/` (never without the prefix), delete after 1 day.
+3. A cache rule for the pictures address. Optional: a WAF rule blocking `/incoming/` on it.
+4. API token (Object Read & Write on the bucket) → the three `R2_*` variables.
 
 ## 4. Email (Resend, or Gmail for now)
 
@@ -64,9 +76,9 @@ computer and on Vercel Preview deployments.
 ## 5. PayHere
 
 1. Merchant account → Settings → Domains & Credentials → **add `oneplush.lk`** and wait for approval. The Merchant Secret is per domain.
-2. Test first on a Vercel **Preview** deployment with the sandbox merchant's ID and secret (it uses sandbox.payhere.lk by itself).
+2. Test first on the dev address with the sandbox merchant's ID and secret (it uses sandbox.payhere.lk by itself while the site address isn't oneplush.lk).
 3. Notify URL is `https://oneplush.lk/api/payhere/notify` — it is sent with every payment; nothing to configure on PayHere's side. It must be reachable from the internet (it is, on Vercel).
-4. Put the live Merchant ID and Secret in Vercel's **Production** variables, then place one small real order and refund it.
+4. At launch: put the live Merchant ID and Secret in Vercel, switch the site address to oneplush.lk (step 2), then place one small real order and refund it.
 5. Admin → Settings → Payments: switch PayHere on.
 
 ## 6. First start

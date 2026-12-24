@@ -29,7 +29,7 @@
 ### What happens to an upload
 
 1. The browser checks type, size and ratio instantly and shows a **crop preview** at the slot's ratio.
-2. The file goes straight to a **private** R2 bucket (`R2_INCOMING_BUCKET`) using a 5-minute presigned URL.
+2. The file goes straight to the bucket's **`incoming/`** folder (random name, blocked on the public address) using a 5-minute presigned URL.
    The URL is signed for that exact size and type.
 3. The server reads the file's real bytes with Sharp (not the file name):
    - Rotates it per EXIF.
@@ -67,17 +67,19 @@ Rules (12A):
 
 ## Cloudflare R2 setup (one-time)
 
-1. **Create two buckets:**
-   - `oneplush-media`: public.
-     - Settings → Custom Domains → connect the address in `MEDIA_PUBLIC_URL` (`lib/config/app.ts`).
-       Until oneplush.lk is live this is `oneplush-media.tenxcreative.com`; at launch connect `media.oneplush.lk` and change `MEDIA_PUBLIC_URL`.
-     - Do **not** enable the r2.dev URL.
-   - `oneplush-incoming`: private, no public access.
-     - Settings → Object lifecycle rules → _Delete objects 1 day after upload_.
-2. **API token:** R2 → Manage API tokens.
-   - Permission: _Object Read & Write_, applied to those two buckets only.
-   - Put the values in `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY`.
-3. **CORS on `oneplush-incoming`.** The admin's browser PUTs files directly, so add this rule:
+One bucket, `oneplush-media`. Finished WebP pictures are public; raw uploads go to its `incoming/` folder,
+are deleted as soon as they are processed, and that folder is blocked on the public address.
+
+1. **Bucket:** create `oneplush-media`.
+   - Settings → Custom Domains → connect both `oneplush-media.tenxcreative.com` (dev site and local development)
+     and `media.oneplush.lk` (live shop). The code picks one from the site address (`MEDIA_PUBLIC_URL` in
+     `lib/config/app.ts`); both show the same pictures.
+   - Leave the r2.dev public URL **off**.
+2. **Lifecycle rule — optional** (Settings → Object lifecycle rules → Add rule). Raw uploads are already deleted
+   right after processing; this only removes one left behind by a crash:
+   - Name `delete-raw-uploads`, prefix **`incoming/`**, delete objects **1 day** after upload.
+   - The prefix matters: without it the rule would delete the finished pictures too.
+3. **CORS** (Settings → CORS Policy). The admin's browser PUTs files directly; paste [r2-cors.json](r2-cors.json):
 
    ```json
    [
@@ -97,10 +99,16 @@ Rules (12A):
 
    Remove `localhost` and the tenxcreative.com address once development is finished.
 
-4. **Cache rule** (Cloudflare → Caching → Cache Rules):
-   - Condition: hostname equals the pictures address (`oneplush-media.tenxcreative.com` for now, `media.oneplush.lk` at launch).
+4. **Block raw uploads on the public address — optional hardening.** Raw files exist for seconds under random
+   32-character names, so this is not required (the domain's zone → Security → WAF → Custom rules → Create rule):
+   - Name `block-raw-uploads`. When: _Hostname_ equals the pictures address **and** _URI Path_ starts with `/incoming/`.
+   - Action: **Block**.
+5. **API token:** R2 → Manage API tokens → _Object Read & Write_, applied to `oneplush-media`.
+   Put the values in `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY`.
+6. **Cache rule** (the domain's zone → Caching → Cache Rules):
+   - Condition: hostname equals the pictures address.
    - Action: _Eligible for cache_, Edge TTL = respect origin. Origin already sends `max-age=31536000, immutable`.
-5. Put `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY` in Vercel. With them the site uses R2 by itself; bucket names are in `lib/config/app.ts`.
+7. Put the three `R2_*` keys in Vercel too. With them the site uses R2 by itself; the bucket name is in `lib/config/app.ts`.
 
 ## Local development without R2
 

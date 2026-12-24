@@ -8,23 +8,36 @@ const PROD = process.env.NODE_ENV === "production";
 /** Public address of the shop: links in emails, canonical URLs, PayHere return links. */
 export const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || (PROD ? "https://oneplush.lk" : "http://localhost:3000");
 
+/**
+ * Both domains are served by the same Vercel deployment. SITE_URL (links in emails, PayHere,
+ * canonical URLs) is the dev address while NEXT_PUBLIC_SITE_URL says so, and oneplush.lk once
+ * that variable is removed or changed at launch.
+ */
+const IS_ONEPLUSH_LK = /(^|\.)oneplush\.lk$/.test(new URL(SITE_URL).hostname);
+
 /** MongoDB database name (the cluster itself is MONGODB_URI in .env). */
 export const dbName = () => process.env.MONGODB_DB || "One-Plush";
 
 /**
- * Public address of the pictures bucket (oneplush-media). Images are stored by key only,
- * so changing this moves every picture at once.
- * TEMPORARY while oneplush.lk is not live yet; at launch change it to "https://media.oneplush.lk".
+ * Public address of the pictures bucket (oneplush-media). Both addresses are connected to the
+ * same bucket (R2 → Custom Domains), so every picture shows on both sites. Images are stored by
+ * key only, so the address can change without touching any data.
  */
-export const MEDIA_PUBLIC_URL = "https://oneplush-media.tenxcreative.com";
+export const MEDIA_PUBLIC_URL = IS_ONEPLUSH_LK
+  ? "https://media.oneplush.lk" // the live shop
+  : "https://oneplush-media.tenxcreative.com"; // the dev site and local development
 
-/** Cloudflare R2 buckets: public pictures (served at media.oneplush.lk) and private raw uploads. */
+/**
+ * One Cloudflare R2 bucket. Finished WebP pictures are served from it at MEDIA_PUBLIC_URL;
+ * raw uploads land in its "incoming/" folder under random names, are deleted as soon as they
+ * are processed (docs/IMAGE-GUIDE.md).
+ */
 export const R2_PUBLIC_BUCKET = "oneplush-media";
-export const R2_INCOMING_BUCKET = "oneplush-incoming";
+export const R2_INCOMING_BUCKET = R2_PUBLIC_BUCKET;
 
-/** PayHere: real payments on the live site, PayHere's test system everywhere else. */
+/** PayHere: real payments only when the shop's address is oneplush.lk; PayHere's test system otherwise. */
 export const payhereLive = () =>
-  process.env.PAYHERE_MODE ? process.env.PAYHERE_MODE.trim() === "live" : PROD && process.env.VERCEL_ENV !== "preview";
+  process.env.PAYHERE_MODE ? process.env.PAYHERE_MODE.trim() === "live" : PROD && IS_ONEPLUSH_LK;
 
 /** Gmail / Google Workspace sending (used when there is no Resend key). */
 export const SMTP_HOST = "smtp.gmail.com";

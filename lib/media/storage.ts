@@ -13,11 +13,12 @@ import { signToken } from "@/lib/media/token";
 import { R2_INCOMING_BUCKET, R2_PUBLIC_BUCKET } from "@/lib/config/app";
 
 /**
- * Two buckets:
- * - INCOMING (private): raw uploads land here via a short-lived presigned PUT.
- *   Add an R2 lifecycle rule to delete objects older than 1 day.
- * - MEDIA (public, custom domain media.oneplush.lk): only processed WebP variants.
- * Raw originals are therefore never publicly reachable.
+ * One bucket (lib/config/app.ts):
+ * - "incoming/<random>": raw uploads land here via a short-lived presigned PUT and are
+ *   deleted once processed (also when processing fails). Names are random and never shown,
+ *   so raw originals can't be found in the seconds they exist. Optional extras: an R2
+ *   lifecycle rule (prefix "incoming/") and a WAF rule blocking /incoming/ (docs/IMAGE-GUIDE.md).
+ * - everything else: processed WebP variants, served at MEDIA_PUBLIC_URL.
  *
  * `local` driver: same flow on the local disk (.media/), for development
  * without an R2 account. Refused in production.

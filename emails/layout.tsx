@@ -1,9 +1,10 @@
 import { Body, Button, Container, Head, Hr, Html, Img, Link, Preview, Section, Text } from "@react-email/components";
 import type { ReactNode } from "react";
+import { SITE_URL as APP_SITE_URL } from "@/lib/config/app";
 
 /** Shared branded frame for every ONE PLUSH email (ivory, ink, champagne; mobile-first single column). */
 
-export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://oneplush.lk").replace(/\/$/, "");
+export const SITE_URL = APP_SITE_URL.replace(/\/$/, "");
 
 const colors = { ivory: "#faf7f2", ink: "#1a1715", champagne: "#8a6d3b", line: "#e7e1d8", taupe: "#6e5f51" };
 const serif = "'Cormorant Garamond', Georgia, 'Times New Roman', serif";

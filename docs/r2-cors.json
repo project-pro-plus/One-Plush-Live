@@ -1,0 +1,13 @@
+[
+  {
+    "AllowedOrigins": [
+      "https://oneplush.lk",
+      "https://www.oneplush.lk",
+      "https://oneplushlive.tenxcreative.com",
+      "http://localhost:3000"
+    ],
+    "AllowedMethods": ["PUT"],
+    "AllowedHeaders": ["content-type"],
+    "MaxAgeSeconds": 3600
+  }
+]
