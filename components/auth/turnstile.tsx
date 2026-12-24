@@ -77,7 +77,7 @@ export function Turnstile({
           action,
           theme: "light",
           size: "flexible",
-          appearance: "interaction-only",
+          appearance: "always", // the box is always shown, as visible reassurance
           callback: (t: string) => cb.current?.(t),
           "expired-callback": () => cb.current?.(undefined),
           "error-callback": () => cb.current?.(undefined),
