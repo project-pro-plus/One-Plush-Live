@@ -5,11 +5,11 @@
  *
  * Input : assets/brand/oneplush-logo-source.webp  (light wordmark on transparent)
  * Output: public/brand/*   – logo variants (light / dark / mono for print)
- *         app/icon.svg, app/icon.png, app/apple-icon.png, app/favicon.ico
+ *         app/icon.svg, app/apple-icon.png, app/favicon.ico
  *         app/opengraph-image.png
  *
  * The favicon deliberately does NOT use the wordmark (it is unreadable at
- * 16–32px). It is a thin "OP" monogram in champagne on ink instead.
+ * 16–32px). It is a "1" in a circle, ink on ivory, instead.
  */
 import sharp from "sharp";
 import { mkdir, writeFile } from "node:fs/promises";
@@ -60,15 +60,15 @@ await sharp(mono).resize({ width: 560 }).png({ compressionLevel: 9 }).toFile(pat
 const ratio = tw / th;
 console.log(`logo aspect ratio ${ratio.toFixed(3)} (use for width/height props)`);
 
-/* ---------- 2. Favicon: "OP" monogram ---------- */
+/* ---------- 2. Favicon: "1" in a circle ---------- */
 const iconSvg = (
   size,
   rounded = true,
 ) => `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 32 32">
-  <rect width="32" height="32" rx="${rounded ? 6 : 0}" fill="#1a1715"/>
-  <g fill="none" stroke="${CHAMPAGNE}" stroke-width="1.6" stroke-linecap="round">
-    <circle cx="13.25" cy="16" r="7.25"/>
-    <path d="M18.75 8.75V23.25M18.75 8.75h3.1a3.9 3.9 0 0 1 0 7.8h-3.1"/>
+  <rect width="32" height="32" rx="${rounded ? 6 : 0}" fill="#fffdf9"/>
+  <g fill="none" stroke="#1a1715" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="16" cy="16" r="11.5" stroke-width="1.8"/>
+    <path d="M12.9 12.3 16.2 9.8V22M12.9 22h6.6" stroke-width="2.2"/>
   </g>
 </svg>`;
 

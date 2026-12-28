@@ -45,6 +45,8 @@ function r2Storage(): MediaStorage {
     region: "auto",
     endpoint: `https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com`,
     credentials: { accessKeyId: R2_ACCESS_KEY_ID, secretAccessKey: R2_SECRET_ACCESS_KEY },
+    // Bucket in the path, not the host: the Content-Security-Policy (next.config.ts) allows exactly this host.
+    forcePathStyle: true,
     // Browsers can't send the SDK's default CRC32 checksum on presigned PUTs.
     requestChecksumCalculation: "WHEN_REQUIRED",
     responseChecksumValidation: "WHEN_REQUIRED",

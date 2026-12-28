@@ -3,7 +3,7 @@
  * and its logo, and shows that page when a page can't load without a connection.
  * Nothing else is cached, so prices, stock and sign-in are always fresh.
  */
-const CACHE = "op-offline-v1";
+const CACHE = "op-offline-v2";
 const OFFLINE = "/offline.html";
 const ASSETS = [OFFLINE, "/brand/oneplush-logo-dark.webp", "/brand/icon-192.png"];
 

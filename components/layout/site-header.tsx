@@ -61,10 +61,11 @@ export function SiteHeader({ nav }: { nav: NavItem[] }) {
           >
             <Menu className="size-5 stroke-[1.3]" />
           </button>
+          {/* Phones: icon only (no room beside the logo). Larger screens: a rounded bar. */}
           <button
             type="button"
-            className={cn(iconBtn, "lg:-ml-2.5")}
-            aria-label="Search"
+            className={cn(iconBtn, "md:hidden")}
+            aria-label="Search the collection"
             onClick={() => openOverlay("search")}
           >
             <Search className="size-[19px] stroke-[1.3]" />
@@ -72,9 +73,15 @@ export function SiteHeader({ nav }: { nav: NavItem[] }) {
           <button
             type="button"
             onClick={() => openOverlay("search")}
-            className="hidden text-[0.68rem] font-medium tracking-[0.16em] uppercase opacity-80 transition-opacity hover:opacity-100 lg:inline"
+            className={cn(
+              "hidden h-10 w-52 items-center gap-2.5 rounded-full border px-4 text-left text-[0.8125rem] whitespace-nowrap transition-colors duration-500 md:flex lg:w-64",
+              transparent
+                ? "border-cream/40 bg-cream/10 hover:border-cream"
+                : "border-line bg-cream text-taupe-strong hover:border-ink",
+            )}
           >
-            Search
+            <Search className="size-4 shrink-0 stroke-[1.4]" aria-hidden="true" />
+            Search the collection
           </button>
         </div>
 

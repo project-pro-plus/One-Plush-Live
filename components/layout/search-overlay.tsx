@@ -14,12 +14,6 @@ import type { SearchSuggestions } from "@/lib/catalog/types";
 
 /** Curated by the store (becomes editable in Phase 7). */
 const trending = ["Lip sleeping mask", "Niacinamide", "Liquid blush", "Body cream", "Setting spray", "Sunscreen"];
-const quickCategories = [
-  { label: "Serums", href: "/c/skincare/serums" },
-  { label: "Moisturisers", href: "/c/skincare/moisturisers" },
-  { label: "Lips", href: "/c/makeup/lips" },
-  { label: "Fragrance", href: "/c/fragrance" },
-];
 
 const DEBOUNCE_MS = 250;
 const searchHref = (q: string) => `/search?q=${encodeURIComponent(q)}`;
@@ -73,7 +67,7 @@ function SearchBody() {
       <form
         action="/search"
         role="search"
-        className="mr-8 flex items-center gap-3 border-b border-ink pb-3 sm:mr-12"
+        className="mr-10 flex h-14 items-center gap-3 rounded-full border border-line bg-white pr-1.5 pl-5 transition-colors focus-within:border-ink sm:mr-12 sm:h-16 sm:pr-2.5 sm:pl-6"
         onSubmit={(e) => {
           e.preventDefault();
           if (!q) return;
@@ -96,10 +90,14 @@ function SearchBody() {
           maxLength={80}
           value={text}
           onChange={(e) => setText(e.target.value)}
-          placeholder="Search products, brands…"
-          className="min-w-0 flex-1 bg-transparent font-serif text-2xl font-light text-ink outline-none placeholder:text-taupe sm:text-4xl"
+          placeholder="Search the collection"
+          className="min-w-0 flex-1 bg-transparent text-base text-ink outline-none placeholder:text-taupe-strong sm:text-lg [&::-webkit-search-cancel-button]:brightness-50 [&::-webkit-search-cancel-button]:grayscale"
         />
-        <button type="submit" className="grid size-11 place-items-center" aria-label="Submit search">
+        <button
+          type="submit"
+          className="grid size-11 shrink-0 place-items-center rounded-full"
+          aria-label="Submit search"
+        >
           <ArrowRight className="size-5 stroke-[1.4]" />
         </button>
       </form>
@@ -255,47 +253,29 @@ function Discover({ onNavigate }: { onNavigate: () => void }) {
     </ul>
   );
   return (
-    <div className="mt-8 grid gap-8 sm:grid-cols-2">
-      <div className="space-y-8">
-        {recent.length > 0 && (
-          <div>
-            <div className="mb-4 flex items-center justify-between gap-4">
-              <p className="eyebrow flex items-center gap-2 text-taupe-strong">
-                <History className="size-3.5" aria-hidden="true" /> Recent searches
-              </p>
-              <button
-                type="button"
-                onClick={clearSearches}
-                className="min-h-8 text-xs text-taupe-strong underline underline-offset-4 hover:text-ink"
-              >
-                Clear
-              </button>
-            </div>
-            {chips(recent)}
-          </div>
-        )}
+    <div className="mt-8 space-y-8">
+      {recent.length > 0 && (
         <div>
-          <p className="eyebrow mb-4 flex items-center gap-2 text-taupe-strong">
-            <TrendingUp className="size-3.5" aria-hidden="true" /> Trending searches
-          </p>
-          {chips(trending)}
+          <div className="mb-4 flex items-center justify-between gap-4">
+            <p className="eyebrow flex items-center gap-2 text-taupe-strong">
+              <History className="size-3.5" aria-hidden="true" /> Recent searches
+            </p>
+            <button
+              type="button"
+              onClick={clearSearches}
+              className="min-h-8 text-xs text-taupe-strong underline underline-offset-4 hover:text-ink"
+            >
+              Clear
+            </button>
+          </div>
+          {chips(recent)}
         </div>
-      </div>
+      )}
       <div>
-        <p className="eyebrow mb-4 text-taupe-strong">Popular categories</p>
-        <ul className="space-y-1">
-          {quickCategories.map((c) => (
-            <li key={c.href}>
-              <Link
-                href={c.href}
-                onClick={onNavigate}
-                className="link-lux inline-flex min-h-10 items-center font-serif text-xl"
-              >
-                {c.label}
-              </Link>
-            </li>
-          ))}
-        </ul>
+        <p className="eyebrow mb-4 flex items-center gap-2 text-taupe-strong">
+          <TrendingUp className="size-3.5" aria-hidden="true" /> Trending searches
+        </p>
+        {chips(trending)}
       </div>
     </div>
   );

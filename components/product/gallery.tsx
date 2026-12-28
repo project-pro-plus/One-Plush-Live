@@ -54,7 +54,7 @@ function Gallery({ title, images, videoUrl, art }: GalleryProps) {
   }
 
   return (
-    <div className="lg:grid lg:grid-cols-[5rem_minmax(0,1fr)] lg:gap-4">
+    <div className={cn(slides.length > 1 && "lg:grid lg:grid-cols-[5rem_minmax(0,1fr)] lg:gap-4")}>
       {/* Thumbnails (desktop: vertical rail) */}
       {slides.length > 1 && (
         <ul
