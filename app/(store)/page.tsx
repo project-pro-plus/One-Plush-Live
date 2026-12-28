@@ -4,6 +4,7 @@ import { mediaSrc } from "@/lib/media/url";
 import { BrandMarquee } from "@/components/home/brand-marquee";
 import { CategoryTiles } from "@/components/home/category-tiles";
 import { Hero, type HeroSlide } from "@/components/home/hero";
+import { HomeLoader } from "@/components/home/home-loader";
 import { ProductCarousel } from "@/components/home/product-carousel";
 import { PromoCountdown } from "@/components/home/promo-countdown";
 import { SectionHeading } from "@/components/home/section-heading";
@@ -182,6 +183,7 @@ export default async function HomePage() {
 
   return (
     <>
+      <HomeLoader />
       <JsonLd data={storeLd(content.settings)} />
       {content.home
         .filter((s) => s.visible)

@@ -19,7 +19,7 @@ export type ContentPage = {
   updatedAt: string | null;
 };
 
-/** A published page from the admin, or the built-in starting text. */
+/** The page text from the code, unless the database holds a published version from before pages became view only. */
 export async function getContentPage(slug: string): Promise<ContentPage | null> {
   "use cache";
   cacheTag(TAGS.pages);

@@ -336,7 +336,7 @@ async function seedDeliveryZones() {
 
 async function seedContent() {
   // Pages start as drafts: the store shows the built-in text (lib/content/default-pages.ts)
-  // until ONE PLUSH edits and publishes each one in Admin → Content → Pages.
+  // and Admin → Content → Pages is view only, so change the text there in the code.
   if (!DRY) {
     // The old "pre-order" page clashed with the /pre-order product listing.
     if (!(await Page.exists({ slug: "pre-orders" })))

@@ -105,7 +105,7 @@ const settingSchema = new Schema(
       { _id: false, text: { type: String, maxlength: 120 }, href: String, active: { type: Boolean, default: true } },
     ],
     homeSections: [{ _id: false, key: String, visible: { type: Boolean, default: true }, position: Number }],
-    /** Menu builder (validated by lib/content/schemas.ts before saving). */
+    /** Main menu labels and order, and footer links (validated by lib/content/schemas.ts before saving). */
     menus: { main: Schema.Types.Mixed, footer: Schema.Types.Mixed },
     currency: { type: String, default: "LKR" },
     tax: {

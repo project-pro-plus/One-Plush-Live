@@ -20,12 +20,10 @@ import { SeoFields, type SeoValue } from "@/components/admin/seo-fields";
 import { Panel } from "@/components/admin/ui";
 import {
   deleteBannerAction,
-  deletePageAction,
   deletePostAction,
   saveBannerAction,
   saveHomeAction,
   saveNavigationAction,
-  savePageAction,
   savePostAction,
 } from "@/lib/actions/admin/content";
 import { slugify } from "@/lib/admin/fields";
@@ -66,33 +64,18 @@ const LINKS_HINT = "One link per line as “Label | /address”. Start a column 
 
 /* ─────────────────────────── Menus & announcements ─────────────────────────── */
 
-type MenuDraft = {
-  label: string;
-  href: string;
-  highlight: boolean;
-  columns: string;
-  promo: { eyebrow: string; title: string; href: string; cta: string; image: MediaAsset | null };
-};
 export type NavigationValue = {
-  main: { label: string; href: string; highlight: boolean; columns: LinkColumn[]; promo: MenuDraft["promo"] | null }[];
+  main: { label: string; href: string }[];
   footer: LinkColumn[];
   announcements: { text: string; href: string; active: boolean }[];
 };
 
 export function NavigationForm({ initial }: { initial: NavigationValue }) {
-  const [main, setMain] = useState<MenuDraft[]>(
-    initial.main.map((m) => ({
-      ...m,
-      columns: columnsToText(m.columns),
-      promo: m.promo ?? { eyebrow: "", title: "", href: "", cta: "", image: null },
-    })),
-  );
+  const [main, setMain] = useState(initial.main);
   const [footer, setFooter] = useState(columnsToText(initial.footer));
   const [ann, setAnn] = useState(initial.announcements);
   const save = useAdminAction(saveNavigationAction);
   const f = save.fieldError;
-  const setItem = (i: number, patch: Partial<MenuDraft>) =>
-    setMain((m) => m.map((x, j) => (j === i ? { ...x, ...patch } : x)));
   return (
     <div className="space-y-6">
       <Notice result={save.result} />
@@ -136,109 +119,33 @@ export function NavigationForm({ initial }: { initial: NavigationValue }) {
         </div>
       </Panel>
 
-      <Panel title="Main menu" description="Items with columns open a large menu on desktop; others are plain links.">
-        <div className="space-y-4">
+      <Panel
+        title="Main menu"
+        description="Change the wording and the order. Links, large menu columns and promo cards are set in the code."
+      >
+        <ol className="divide-y divide-line border border-line bg-white">
           {main.map((m, i) => (
-            <fieldset key={i} className="border border-line p-4">
-              <legend className="px-1 text-sm font-medium">{m.label || `Item ${i + 1}`}</legend>
-              <div className="grid gap-3 sm:grid-cols-[1fr_1fr_auto]">
+            <li key={m.href} className="flex items-end gap-3 px-4 py-3">
+              <span className="w-6 pb-3 text-xs text-taupe-strong tabular-nums">{i + 1}</span>
+              <div className="min-w-0 flex-1">
                 <Input
                   label="Label"
+                  hint={m.href}
+                  maxLength={40}
                   value={m.label}
                   error={f(`main.${i}.label`)}
-                  onChange={(e) => setItem(i, { label: e.target.value })}
+                  onChange={(e) => setMain(main.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)))}
                 />
-                <Input
-                  label="Link"
-                  value={m.href}
-                  error={f(`main.${i}.href`)}
-                  onChange={(e) => setItem(i, { href: e.target.value })}
-                />
-                <div className="flex items-end gap-1 pb-1">
-                  <Check
-                    label="Highlight"
-                    checked={m.highlight}
-                    onChange={(e) => setItem(i, { highlight: e.target.checked })}
-                  />
-                  <Btn variant="ghost" aria-label="Move up" onClick={() => setMain(move(main, i, -1))}>
-                    <ArrowUp className="size-4" />
-                  </Btn>
-                  <Btn variant="ghost" aria-label="Move down" onClick={() => setMain(move(main, i, 1))}>
-                    <ArrowDown className="size-4" />
-                  </Btn>
-                  <Btn variant="ghost" aria-label="Remove" onClick={() => setMain(main.filter((_, j) => j !== i))}>
-                    <Trash2 className="size-4" />
-                  </Btn>
-                </div>
               </div>
-              <details className="mt-3" open={!!m.columns}>
-                <summary className="cursor-pointer text-xs text-taupe-strong">
-                  Large menu columns and promo card
-                </summary>
-                <div className="mt-3 grid gap-4 lg:grid-cols-2">
-                  <TextArea
-                    label="Columns"
-                    hint={LINKS_HINT}
-                    rows={10}
-                    className="font-mono text-xs"
-                    value={m.columns}
-                    error={f(`main.${i}.columns`)}
-                    onChange={(e) => setItem(i, { columns: e.target.value })}
-                  />
-                  <div className="space-y-3">
-                    <Input
-                      label="Promo eyebrow"
-                      value={m.promo.eyebrow}
-                      onChange={(e) => setItem(i, { promo: { ...m.promo, eyebrow: e.target.value } })}
-                    />
-                    <Input
-                      label="Promo title"
-                      hint="Leave empty for no promo card"
-                      value={m.promo.title}
-                      onChange={(e) => setItem(i, { promo: { ...m.promo, title: e.target.value } })}
-                    />
-                    <div className="grid gap-3 sm:grid-cols-2">
-                      <Input
-                        label="Promo link"
-                        value={m.promo.href}
-                        error={f(`main.${i}.promo.href`)}
-                        onChange={(e) => setItem(i, { promo: { ...m.promo, href: e.target.value } })}
-                      />
-                      <Input
-                        label="Button text"
-                        value={m.promo.cta}
-                        onChange={(e) => setItem(i, { promo: { ...m.promo, cta: e.target.value } })}
-                      />
-                    </div>
-                    <ImageField
-                      label="Promo image (optional)"
-                      slot="menu-promo"
-                      value={m.promo.image}
-                      onChange={(img) => setItem(i, { promo: { ...m.promo, image: img } })}
-                    />
-                  </div>
-                </div>
-              </details>
-            </fieldset>
+              <Btn variant="ghost" aria-label={`Move ${m.label} up`} onClick={() => setMain(move(main, i, -1))}>
+                <ArrowUp className="size-4" />
+              </Btn>
+              <Btn variant="ghost" aria-label={`Move ${m.label} down`} onClick={() => setMain(move(main, i, 1))}>
+                <ArrowDown className="size-4" />
+              </Btn>
+            </li>
           ))}
-          <Btn
-            variant="outline"
-            onClick={() =>
-              setMain([
-                ...main,
-                {
-                  label: "",
-                  href: "",
-                  highlight: false,
-                  columns: "",
-                  promo: { eyebrow: "", title: "", href: "", cta: "", image: null },
-                },
-              ])
-            }
-          >
-            <Plus className="size-3.5" /> Add menu item
-          </Btn>
-        </div>
+        </ol>
       </Panel>
 
       <Panel title="Footer links">
@@ -257,13 +164,7 @@ export function NavigationForm({ initial }: { initial: NavigationValue }) {
         pending={save.pending}
         onSave={() =>
           save.run({
-            main: main.map((m) => ({
-              label: m.label,
-              href: m.href,
-              highlight: m.highlight,
-              columns: textToColumns(m.columns),
-              promo: m.promo.title ? m.promo : null,
-            })),
+            main,
             footer: textToColumns(footer),
             announcements: ann,
           })
@@ -550,143 +451,6 @@ export function BannerForm({ id, initial }: { id: string | null; initial: Banner
           >
             Delete
           </ConfirmBtn>
-        )}
-      </SaveBar>
-    </div>
-  );
-}
-
-/* ─────────────────────────── Pages ─────────────────────────── */
-
-export type PageValue = {
-  slug: string;
-  title: string;
-  body: string;
-  faqs: { q: string; a: string }[];
-  status: "draft" | "published";
-  seo: SeoValue;
-};
-
-export function PageForm({ id, initial, fixedSlug }: { id: string | null; initial: PageValue; fixedSlug: boolean }) {
-  const router = useRouter();
-  const [v, setV] = useState(initial);
-  const save = useAdminAction((x: PageValue) => savePageAction(id, x));
-  const del = useAdminAction((x: string) => deletePageAction(x), { refresh: false });
-  const f = save.fieldError;
-  return (
-    <div className="space-y-6">
-      <Notice result={save.result ?? del.result} />
-      <div className="grid gap-6 lg:grid-cols-[1fr_22rem]">
-        <div className="min-w-0 space-y-6">
-          <Panel title="Page">
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Input
-                label="Title"
-                value={v.title}
-                error={f("title")}
-                onChange={(e) => setV({ ...v, title: e.target.value })}
-              />
-              <Input
-                label="Address"
-                hint={`/${v.slug || "…"}`}
-                value={v.slug}
-                disabled={fixedSlug}
-                error={f("slug")}
-                onChange={(e) => setV({ ...v, slug: e.target.value })}
-              />
-            </div>
-            <div className="mt-4">
-              <RichText
-                label="Text"
-                value={v.body}
-                onChange={(h) => setV((p) => ({ ...p, body: h }))}
-                minHeight="20rem"
-              />
-            </div>
-          </Panel>
-          <Panel
-            title={`Questions & answers (${v.faqs.length})`}
-            description="Shown as an accordion under the text, and to Google as FAQ data."
-          >
-            <div className="space-y-3">
-              {v.faqs.map((q, i) => (
-                <div key={i} className="grid gap-2 border border-line p-3">
-                  <Input
-                    label="Question"
-                    value={q.q}
-                    error={f(`faqs.${i}.q`)}
-                    onChange={(e) =>
-                      setV({ ...v, faqs: v.faqs.map((x, j) => (j === i ? { ...x, q: e.target.value } : x)) })
-                    }
-                  />
-                  <TextArea
-                    label="Answer"
-                    rows={3}
-                    value={q.a}
-                    error={f(`faqs.${i}.a`)}
-                    onChange={(e) =>
-                      setV({ ...v, faqs: v.faqs.map((x, j) => (j === i ? { ...x, a: e.target.value } : x)) })
-                    }
-                  />
-                  <div className="flex justify-end gap-1">
-                    <Btn variant="ghost" aria-label="Move up" onClick={() => setV({ ...v, faqs: move(v.faqs, i, -1) })}>
-                      <ArrowUp className="size-4" />
-                    </Btn>
-                    <Btn
-                      variant="ghost"
-                      aria-label="Remove"
-                      onClick={() => setV({ ...v, faqs: v.faqs.filter((_, j) => j !== i) })}
-                    >
-                      <Trash2 className="size-4" />
-                    </Btn>
-                  </div>
-                </div>
-              ))}
-              <Btn variant="outline" onClick={() => setV({ ...v, faqs: [...v.faqs, { q: "", a: "" }] })}>
-                <Plus className="size-3.5" /> Add question
-              </Btn>
-            </div>
-          </Panel>
-        </div>
-        <div className="space-y-6">
-          <Panel title="Status">
-            <Select
-              label="Status"
-              value={v.status}
-              onChange={(e) => setV({ ...v, status: e.target.value as PageValue["status"] })}
-            >
-              <option value="draft">Draft (the built-in text shows)</option>
-              <option value="published">Published</option>
-            </Select>
-          </Panel>
-          <Panel title="Search engines">
-            <SeoFields value={v.seo} onChange={(x) => setV({ ...v, seo: x })} />
-          </Panel>
-        </div>
-      </div>
-      <SaveBar
-        pending={save.pending}
-        onSave={() => save.run(v, (r) => r.ok && !id && r.data && router.replace(`/admin/content/pages/${r.data.id}`))}
-      >
-        {id && !fixedSlug && (
-          <ConfirmBtn
-            variant="danger"
-            pending={del.pending}
-            question="Delete this page?"
-            onConfirm={() => del.run(id, (r) => r.ok && router.replace("/admin/content/pages"))}
-          >
-            Delete
-          </ConfirmBtn>
-        )}
-        {v.status === "published" && (
-          <a
-            href={`/${initial.slug}`}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex h-10 items-center px-3 text-xs tracking-[0.12em] uppercase hover:underline"
-          >
-            View
-          </a>
         )}
       </SaveBar>
     </div>

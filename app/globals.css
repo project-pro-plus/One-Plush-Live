@@ -138,6 +138,7 @@
 
   --animate-marquee: op-marquee 45s linear infinite;
   --animate-fade-up: op-fade-up 0.9s var(--ease-lux) both;
+  --animate-loader-line: op-loader-line 1.4s var(--ease-lux) infinite;
 }
 
 @keyframes op-marquee {
@@ -146,6 +147,20 @@
   }
   to {
     transform: translate3d(-50%, 0, 0);
+  }
+}
+@keyframes op-loader-line {
+  from {
+    transform: translate3d(-100%, 0, 0);
+  }
+  to {
+    transform: translate3d(200%, 0, 0);
+  }
+}
+@keyframes op-loader-out {
+  to {
+    opacity: 0;
+    visibility: hidden;
   }
 }
 @keyframes op-progress {
@@ -250,6 +265,10 @@
   }
   .container-lux {
     @apply mx-auto w-full max-w-[90rem] px-5 sm:px-8 lg:px-12;
+  }
+  /* Safety net: the home loader goes away by itself even if scripts never run */
+  .home-loader {
+    animation: op-loader-out 0.6s 5s forwards;
   }
   /* Horizontal scroller without a visible scrollbar (arrows/swipe instead) */
   .scroll-row {

@@ -1,6 +1,5 @@
 /**
- * Starting copy for the information pages. Shown until a page is published in
- * Admin → Content → Pages; opening a page there loads this copy to edit.
+ * Text of the information pages. Edit it here; Admin → Content → Pages is view only.
  * ONE PLUSH should read and adjust every page (especially Privacy, Terms and Returns)
  * before launch: it is a sensible starting point, not legal advice.
  */

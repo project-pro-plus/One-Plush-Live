@@ -7,7 +7,7 @@ import { TAGS } from "@/lib/catalog/tags";
 import { connectDb, isDbConfigured } from "@/lib/db/connect";
 import { toAsset, type ImageRef } from "@/lib/media/ref";
 import { mediaSrc, type MediaAsset } from "@/lib/media/url";
-import { footerNav, mainNav, type NavColumn, type NavItem } from "@/lib/nav";
+import { arrangeMenu, footerNav, mainNav, type NavColumn, type NavItem } from "@/lib/nav";
 import { Banner, Setting } from "@/models/Content";
 
 export type StoreContent = {
@@ -66,7 +66,8 @@ export async function getStoreContent(): Promise<StoreContent> {
       Object.entries(s.store?.social ?? {}).filter(([, v]) => typeof v === "string" && v),
     ) as SiteSettings["social"],
   };
-  const main = z.array(menuItemInput).safeParse(s.menus?.main);
+  // Older saves may hold more than label and href; the extra fields are ignored.
+  const main = z.array(z.object(menuItemInput.shape)).safeParse(s.menus?.main);
   const footer = z.array(footerColumnInput).safeParse(s.menus?.footer);
   const saved = (s.homeSections ?? [])
     .map((h) => ({ key: h.key as HomeSectionKey, visible: h.visible, position: h.position }))
@@ -81,24 +82,7 @@ export async function getStoreContent(): Promise<StoreContent> {
     : fallbackHome;
   return {
     settings,
-    nav:
-      main.success && main.data.length
-        ? main.data.map((m) => ({
-            label: m.label,
-            href: m.href,
-            highlight: m.highlight || undefined,
-            columns: m.columns.length ? m.columns : undefined,
-            promo: m.promo?.title
-              ? {
-                  eyebrow: m.promo.eyebrow,
-                  title: m.promo.title,
-                  href: m.promo.href || m.href,
-                  cta: m.promo.cta || "Shop now",
-                  image: m.promo.image as MediaAsset | null,
-                }
-              : undefined,
-          }))
-        : mainNav,
+    nav: main.success ? arrangeMenu(main.data) : mainNav,
     footer: footer.success && footer.data.length ? footer.data : footerNav,
     home,
   };

@@ -1,6 +1,7 @@
 /**
- * Main navigation + mega-menu content.
- * Seed default for the Admin → CMS → Menu builder (Phase 7).
+ * Main navigation + mega-menu content. Links, columns and promo cards are changed here;
+ * Admin → Content → Menus only changes the main menu's labels and order.
+ * Each main item needs its own `href`: saved labels and order are matched by it.
  */
 import { brands } from "@/lib/demo/catalog";
 import type { MediaAsset } from "@/lib/media/url";
@@ -168,6 +169,19 @@ export const mainNav: NavItem[] = [
   { label: "Offers", href: "/offers", highlight: true },
   { label: "Pre-Order", href: "/pre-order" },
 ];
+
+/** The main menu with the labels and order saved in the admin. Items the admin has not saved yet go last. */
+export function arrangeMenu(saved: { label: string; href: string }[]): NavItem[] {
+  const left = new Map(mainNav.map((m) => [m.href, m]));
+  const out: NavItem[] = [];
+  for (const { label, href } of saved) {
+    const item = left.get(href);
+    if (!item) continue;
+    left.delete(href);
+    out.push({ ...item, label });
+  }
+  return [...out, ...left.values()];
+}
 
 export const footerNav: NavColumn[] = [
   {

@@ -7,9 +7,10 @@ import { objectId, toImageRef } from "@/lib/admin/fields";
 import { cleanHtml } from "@/lib/admin/html";
 import type { AdminResult } from "@/lib/admin/types";
 import { TAGS } from "@/lib/catalog/tags";
-import { bannerInput, homeInput, navigationInput, pageInput, postInput } from "@/lib/content/schemas";
+import { bannerInput, homeInput, navigationInput, postInput } from "@/lib/content/schemas";
+import { arrangeMenu } from "@/lib/nav";
 import { HttpError } from "@/lib/security/http";
-import { Banner, Page, Post, Product, Setting } from "@/models";
+import { Banner, Post, Product, Setting } from "@/models";
 
 const seoOf = (s: { title: string; description: string; noindex: boolean }) => ({
   title: s.title || undefined,
@@ -22,7 +23,8 @@ export async function saveNavigationAction(input: unknown): Promise<AdminResult>
   return guarded("content:edit", async ({ log }) => {
     const d = parse(navigationInput, input);
     const menus = {
-      main: d.main.map((m) => ({ ...m, promo: m.promo?.title ? { ...m.promo, image: m.promo.image } : null })),
+      // Only wording and order are kept; everything else about the main menu lives in lib/nav.ts.
+      main: arrangeMenu(d.main).map((m) => ({ label: m.label, href: m.href })),
       footer: d.footer,
     };
     const before = await Setting.findById("store").select("menus announcements").lean();
@@ -118,39 +120,6 @@ export async function moveBannerAction(id: string, dir: -1 | 1): Promise<AdminRe
     );
     updateTag(TAGS.content);
     return { ok: true };
-  });
-}
-
-export async function savePageAction(id: string | null, input: unknown): Promise<AdminResult<{ id: string }>> {
-  return guarded("content:edit", async ({ actor, log }) => {
-    const d = parse(pageInput, input);
-    const values = { ...d, body: cleanHtml(d.body), seo: seoOf(d.seo), updatedBy: actor.id };
-    const key = idOrNull(id);
-    const before = key ? await Page.findById(key).lean() : null;
-    if (key && !before) throw new HttpError(404, "That page no longer exists.");
-    const saved = key
-      ? await Page.findByIdAndUpdate(key, { $set: values }, { returnDocument: "after", runValidators: true })
-      : await Page.create(values);
-    await log(
-      key ? "page.update" : "page.create",
-      { type: "page", id: String(saved!._id), label: d.title },
-      { before: snapshot(before), after: snapshot(values) },
-    );
-    updateTag(TAGS.pages);
-    return {
-      ok: true,
-      message: d.status === "published" ? "Saved and live." : "Saved as a draft.",
-      data: { id: String(saved!._id) },
-    };
-  });
-}
-
-export async function deletePageAction(id: string): Promise<AdminResult> {
-  return guarded("content:edit", async ({ log }) => {
-    const p = await Page.findByIdAndDelete(parse(objectId, id)).lean();
-    await log("page.delete", { type: "page", id, label: p?.title }, { before: snapshot(p) });
-    updateTag(TAGS.pages);
-    return { ok: true, message: "Page deleted." };
   });
 }
 

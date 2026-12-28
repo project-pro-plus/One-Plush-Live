@@ -5,26 +5,8 @@ import { href, int, mediaAsset, optionalDate, requiredText, seoInput, slugField,
 
 const link = href.pipe(z.string().min(1, "Enter a link"));
 export const linkInput = z.strictObject({ label: requiredText(60), href: link });
-export const menuItemInput = z.strictObject({
-  label: requiredText(40),
-  href: link,
-  highlight: z.boolean().default(false),
-  columns: z
-    .array(z.strictObject({ title: text(60), links: z.array(linkInput).max(20) }))
-    .max(5)
-    .default([]),
-  promo: z
-    .strictObject({
-      eyebrow: text(40),
-      title: text(100),
-      href,
-      cta: text(30),
-      image: mediaAsset.nullable().default(null),
-    })
-    .nullable()
-    .default(null),
-});
-export type MenuItem = z.output<typeof menuItemInput>;
+/** Admins change only the wording and order of the main menu; `href` says which item of lib/nav.ts it is. */
+export const menuItemInput = z.strictObject({ label: requiredText(40), href: link });
 export const footerColumnInput = z.strictObject({ title: requiredText(40), links: z.array(linkInput).max(15) });
 export type FooterColumn = z.output<typeof footerColumnInput>;
 
@@ -35,7 +17,17 @@ export const announcementInput = z.strictObject({
 });
 
 export const navigationInput = z.strictObject({
-  main: z.array(menuItemInput).max(14),
+  main: z
+    .array(menuItemInput)
+    .max(30)
+    .superRefine((items, ctx) => {
+      const seen = new Set<string>();
+      items.forEach((m, i) => {
+        const key = m.label.toLowerCase();
+        if (seen.has(key)) ctx.addIssue({ code: "custom", path: [i, "label"], message: "Another item has this label" });
+        seen.add(key);
+      });
+    }),
   footer: z.array(footerColumnInput).max(5),
   announcements: z.array(announcementInput).max(8),
 });
@@ -95,19 +87,6 @@ export const bannerInput = z.strictObject({
   active: z.boolean().default(true),
 });
 export type BannerInput = z.input<typeof bannerInput>;
-
-export const pageInput = z.strictObject({
-  slug: slugField,
-  title: requiredText(120, "Enter a title"),
-  body: z.string().max(100_000).default(""),
-  faqs: z
-    .array(z.strictObject({ q: requiredText(300), a: requiredText(3000) }))
-    .max(80)
-    .default([]),
-  status: z.enum(["draft", "published"]),
-  seo: seoInput.default({ title: "", description: "", noindex: false }),
-});
-export type PageInput = z.input<typeof pageInput>;
 
 export const postInput = z.strictObject({
   slug: slugField,

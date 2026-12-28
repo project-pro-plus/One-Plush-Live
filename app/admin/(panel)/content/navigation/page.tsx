@@ -24,21 +24,7 @@ async function NavigationPageContent() {
       <PageHeader title="Menus & announcements" />
       <NavigationForm
         initial={{
-          main: content.nav.map((m) => ({
-            label: m.label,
-            href: m.href,
-            highlight: !!m.highlight,
-            columns: m.columns ?? [],
-            promo: m.promo
-              ? {
-                  eyebrow: m.promo.eyebrow,
-                  title: m.promo.title,
-                  href: m.promo.href,
-                  cta: m.promo.cta,
-                  image: m.promo.image ?? null,
-                }
-              : null,
-          })),
+          main: content.nav.map((m) => ({ label: m.label, href: m.href })),
           footer: content.footer,
           announcements: s?.announcements?.length
             ? s.announcements.map((a) => ({ text: a.text ?? "", href: a.href ?? "", active: a.active !== false }))
