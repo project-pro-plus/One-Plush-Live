@@ -14,7 +14,6 @@ export function ClearFiltersButton() {
           skin: [],
           concern: [],
           finish: [],
-          shade: [],
           pref: [],
           size: [],
           avail: [],

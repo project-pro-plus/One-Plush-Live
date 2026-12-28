@@ -3,6 +3,7 @@ import { trusted } from "mongoose";
 import { categoryOptions } from "@/lib/admin/catalog";
 import type { CouponValue, PromotionValue, ScopeOptions } from "@/components/admin/promo-forms";
 import { Brand } from "@/models/Catalog";
+import { variantLabel } from "@/lib/catalog/variant-base";
 import type { CouponDoc, PromotionDoc } from "@/models/Commerce";
 import { Product } from "@/models/Product";
 
@@ -16,7 +17,7 @@ export async function scopeOptions(): Promise<ScopeOptions> {
     categoryOptions(),
     Product.find({ status: trusted({ $ne: "archived" }) })
       .sort({ brandName: 1, title: 1 })
-      .select("title brandName variants._id variants.name variants.shade variants.size variants.active")
+      .select("title brandName variants._id variants.name variants.color variants.size variants.active")
       .limit(3000)
       .lean(),
   ]);
@@ -28,7 +29,7 @@ export async function scopeOptions(): Promise<ScopeOptions> {
       p.variants
         .filter((v) => v.active)
         .map((v) => {
-          const name = v.name || [v.shade?.name, v.size].filter(Boolean).join(" · ");
+          const name = variantLabel(v);
           return {
             id: String((v as { _id?: unknown })._id),
             label: `${p.brandName} ${p.title}${name ? ` · ${name}` : ""}`,

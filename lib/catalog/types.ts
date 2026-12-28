@@ -5,7 +5,7 @@
 import type { MediaAsset } from "@/lib/media/url";
 import type { ProductArtSpec } from "@/lib/catalog/art";
 
-export type Badge = "offer" | "new" | "pre-order" | "low-stock" | "sold-out" | "best-seller";
+export type Badge = "offer" | "new" | "pre-order" | "sold-out" | "best-seller";
 
 export type CardVariant = {
   id: string;
@@ -33,7 +33,7 @@ export type CardProduct = {
   rating: number;
   reviewCount: number;
   badges: Badge[];
-  shades: { name: string; hex: string }[];
+  colors: { name: string; hex: string }[];
   size: string | null;
   variantCount: number;
   /** Default variant, for quick-add on single-variant products. */
@@ -45,10 +45,9 @@ export type CardProduct = {
 };
 
 export type PdpVariant = CardVariant & {
-  shade: { name: string; hex: string | null; family: string | null } | null;
+  color: { name: string; hex: string | null } | null;
   size: string | null;
   image: MediaAsset | null;
-  lowStock: boolean;
 };
 
 export type ProductDetail = Omit<CardProduct, "defaultVariant"> & {
@@ -101,7 +100,7 @@ export type CategoryNode = {
 export type FacetValue = { value: string; label: string; count: number };
 export type Facet = { key: FacetKey; label: string; values: FacetValue[] };
 
-export type FacetKey = "cat" | "brand" | "skin" | "concern" | "finish" | "shade" | "pref" | "size" | "avail";
+export type FacetKey = "cat" | "brand" | "skin" | "concern" | "finish" | "pref" | "size" | "avail";
 
 export type ListingResult = {
   products: CardProduct[];

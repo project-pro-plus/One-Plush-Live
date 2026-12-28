@@ -3,6 +3,7 @@ import { createElement } from "react";
 import { trusted, type Types } from "mongoose";
 import { BackInStock, PriceDrop } from "@/emails/alerts";
 import { SITE_URL } from "@/emails/layout";
+import { variantLabel } from "@/lib/catalog/variant-base";
 import { connectDb } from "@/lib/db/connect";
 import { sendEmailSafe } from "@/lib/email/send";
 import { Product, StockAlert } from "@/models";
@@ -10,14 +11,13 @@ import { Product, StockAlert } from "@/models";
 type V = {
   _id: Types.ObjectId;
   name?: string | null;
-  shade?: { name?: string | null } | null;
+  color?: { name?: string | null } | null;
   size?: string | null;
   priceCents: number;
   stock: number;
   reserved: number;
   active: boolean;
 };
-const label = (v: V) => v.name || [v.shade?.name, v.size].filter(Boolean).join(" · ");
 
 /** Emails everyone waiting for these variants, once each. */
 export async function sendRestockAlerts(productId: string, variantIds: string[]) {
@@ -37,7 +37,7 @@ export async function sendRestockAlerts(productId: string, variantIds: string[])
         react: createElement(BackInStock, {
           title: p.title,
           brand: p.brandName,
-          variant: label(v),
+          variant: variantLabel(v),
           url: `${SITE_URL}/p/${p.slug}`,
         }),
         from: "hello",
@@ -70,7 +70,7 @@ export async function sendPriceDropAlerts(productId: string) {
         react: createElement(PriceDrop, {
           title: p.title,
           brand: p.brandName,
-          variant: label(v),
+          variant: variantLabel(v),
           wasCents: a.priceCents ?? v.priceCents,
           nowCents: v.priceCents,
           url: `${SITE_URL}/p/${p.slug}`,

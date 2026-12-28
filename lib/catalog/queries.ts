@@ -8,6 +8,7 @@ import { artFor } from "@/lib/catalog/art";
 import { PAGE_SIZE, humanize, type Filters, type Scope } from "@/lib/catalog/filters";
 import { searchProductIds } from "@/lib/catalog/search";
 import { TAGS } from "@/lib/catalog/tags";
+import { variantLabel } from "@/lib/catalog/variant-base";
 import { richOrPlain } from "@/lib/admin/html";
 import { salePrice, type PromoRule } from "@/lib/cart/promotions";
 import { getSaleRules } from "@/lib/promotions/rules";
@@ -27,6 +28,7 @@ import type {
   ReviewView,
 } from "@/lib/catalog/types";
 import { MEDIA_BASE, type MediaAsset } from "@/lib/media/url";
+import { VIDEO_KEY } from "@/lib/media/video";
 
 /**
  * Catalogue reads. Every function is a `use cache` scope tagged with what it
@@ -42,13 +44,12 @@ type LeanVariant = {
   _id: Types.ObjectId;
   sku: string;
   name?: string | null;
-  shade?: { name?: string | null; hex?: string | null; family?: string | null } | null;
+  color?: { name?: string | null; hex?: string | null } | null;
   size?: string | null;
   priceCents: number;
   compareAtCents?: number | null;
   stock: number;
   reserved: number;
-  lowStockThreshold: number;
   image?: ImageRef | null;
   isDefault: boolean;
   active: boolean;
@@ -84,7 +85,7 @@ function cardVariant(v: LeanVariant): CardVariant {
   return {
     id: String(v._id),
     sku: v.sku,
-    label: v.name ?? [v.shade?.name, v.size].filter(Boolean).join(" · "),
+    label: variantLabel(v),
     priceCents: v.priceCents,
     compareAtCents: v.compareAtCents != null && v.compareAtCents > v.priceCents ? v.compareAtCents : null,
     available: Math.max(0, v.stock - v.reserved),
@@ -115,23 +116,21 @@ function toCard(p: LeanProduct, brandSlugs: Map<string, string>): CardProduct {
   const cheapest = all.reduce((a, b) => (b.priceCents < a.priceCents ? b : a), all[0]);
   const prices = new Set(all.map((v) => v.priceCents));
   const anyAvailable = all.some((v) => v.stock - v.reserved > 0);
-  const defAvail = def.stock - def.reserved;
 
   const reduced = (v: (typeof all)[number]) => v.compareAtCents != null && v.compareAtCents > v.priceCents;
 
   const badges: Badge[] = [];
-  // The card shows the lowest price; when only another size/shade is reduced, say so.
+  // The card shows the lowest price; when only another size/color is reduced, say so.
   if (!reduced(cheapest) && all.some(reduced)) badges.push("offer");
   if (p.flags?.newArrival) badges.push("new");
   if (p.availability === "preorder") badges.push("pre-order");
   else if (!anyAvailable) badges.push("sold-out");
-  else if (defAvail > 0 && defAvail <= def.lowStockThreshold) badges.push("low-stock");
   if (p.flags?.bestSeller) badges.push("best-seller");
 
-  const shades: { name: string; hex: string }[] = [];
+  const colors: { name: string; hex: string }[] = [];
   for (const v of all) {
-    if (v.shade?.hex && !shades.some((s) => s.hex === v.shade!.hex)) {
-      shades.push({ name: v.shade.name ?? "", hex: v.shade.hex });
+    if (v.color?.hex && !colors.some((c) => c.hex === v.color!.hex)) {
+      colors.push({ name: v.color.name ?? "", hex: v.color.hex });
     }
   }
   const sizes = [...new Set(all.map((v) => v.size).filter(Boolean))] as string[];
@@ -150,14 +149,14 @@ function toCard(p: LeanProduct, brandSlugs: Map<string, string>): CardProduct {
     rating: Math.round((p.rating?.average ?? 0) * 10) / 10,
     reviewCount: p.rating?.count ?? 0,
     badges,
-    shades,
+    colors,
     size: sizes.length === 1 ? sizes[0] : sizes.length > 1 ? `${sizes.length} sizes` : null,
     variantCount: all.length,
     defaultVariant: cardVariant(def),
     availability: p.availability,
     image: asset(p.images?.[0]),
     hoverImage: asset(p.images?.[1]),
-    art: artFor({ slug: p.slug, categoryPath, shadeHex: def.shade?.hex }),
+    art: artFor({ slug: p.slug, categoryPath, colorHex: def.color?.hex }),
   };
 }
 
@@ -282,7 +281,6 @@ const FIELD: Record<Exclude<FacetKey, "cat" | "brand">, string> = {
   skin: "attributes.skinTypes",
   concern: "attributes.concerns",
   finish: "attributes.finish",
-  shade: "attributes.shadeFamilies",
   pref: "attributes.preferences",
   size: "variants.size",
   avail: "availability",
@@ -403,7 +401,7 @@ export async function getListing(scope: Scope, f: Filters): Promise<ListingResul
       { $group: { _id: "$_id.v", count: { $sum: 1 } } },
     ],
   };
-  for (const k of ["skin", "concern", "finish", "shade", "pref", "avail"] as const) {
+  for (const k of ["skin", "concern", "finish", "pref", "avail"] as const) {
     facetPipelines[k] = [{ $match: except(k) }, ...group(FIELD[k])];
   }
 
@@ -461,7 +459,6 @@ export async function getListing(scope: Scope, f: Filters): Promise<ListingResul
       { key: "skin", label: "Skin type", label2: (v) => labels["skin-type"]?.[v] ?? humanize(v) },
       { key: "concern", label: "Concern", label2: (v) => labels.concern?.[v] ?? humanize(v) },
       { key: "finish", label: "Finish", label2: (v) => labels.finish?.[v] ?? humanize(v) },
-      { key: "shade", label: "Shade family", label2: humanize },
       { key: "pref", label: "Preferences", label2: (v) => labels.preference?.[v] ?? humanize(v) },
       { key: "size", label: "Size", label2: (v) => v },
       {
@@ -618,13 +615,11 @@ export async function getProduct(slug: string): Promise<ProductDetail | null> {
       )
       .find(Boolean)?.rule ?? null;
   const variants: PdpVariant[] = activeVariants(lp).map((v) => {
-    const cv = cardVariant(v);
     return {
-      ...cv,
-      shade: v.shade?.name ? { name: v.shade.name, hex: v.shade.hex ?? null, family: v.shade.family ?? null } : null,
+      ...cardVariant(v),
+      color: v.color?.name ? { name: v.color.name, hex: v.color.hex ?? null } : null,
       size: v.size ?? null,
       image: asset(v.image),
-      lowStock: cv.available > 0 && cv.available <= v.lowStockThreshold,
     };
   });
   const cat = await getCategory(card.categoryPath);
@@ -669,6 +664,7 @@ export async function getProduct(slug: string): Promise<ProductDetail | null> {
 /** Product videos are only played from our own media host (no third-party embeds / trackers). */
 function safeVideoUrl(url: string | null | undefined): string | null {
   if (!url) return null;
+  if (VIDEO_KEY.test(url)) return `${MEDIA_BASE}/${url}`; // uploaded in the admin
   return url.startsWith(`${MEDIA_BASE}/`) && /\.(mp4|webm)(\?.*)?$/i.test(url) ? url : null;
 }
 

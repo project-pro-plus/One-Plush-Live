@@ -73,7 +73,7 @@ export function ContactForm() {
           <Label k="topic">About</Label>
           <select id="c-topic" name="topic" className={field} defaultValue="order">
             <option value="order">An order</option>
-            <option value="product">A product or shade</option>
+            <option value="product">A product or color</option>
             <option value="pre-order">A pre-order</option>
             <option value="wholesale">Business / wholesale</option>
             <option value="other">Something else</option>

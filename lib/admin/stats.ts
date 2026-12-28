@@ -44,7 +44,7 @@ export async function dashboardStats() {
   const today = lkMidnight(0);
   const d30 = lkMidnight(29);
   const d60 = lkMidnight(59);
-  const [days, prev, byStatus, top, low, pendingReviews, awaiting, recent] = await Promise.all([
+  const [days, prev, byStatus, top, soldOut, pendingReviews, awaiting, recent] = await Promise.all([
     salesByDay(d30, new Date(+today + DAY)),
     Order.aggregate<{ revenue: number; orders: number }>([
       { $match: { ...sold, placedAt: { $gte: d60, $lt: d30 } } },
@@ -78,10 +78,9 @@ export async function dashboardStats() {
           title: 1,
           sku: "$variants.sku",
           available: { $subtract: ["$variants.stock", "$variants.reserved"] },
-          threshold: "$variants.lowStockThreshold",
         },
       },
-      { $match: { $expr: { $lte: ["$available", "$threshold"] } } },
+      { $match: { available: { $lte: 0 } } },
       { $sort: { available: 1 } },
       { $limit: 8 },
     ]),
@@ -106,7 +105,7 @@ export async function dashboardStats() {
     prevOrders: prev[0]?.orders ?? 0,
     byStatus: Object.fromEntries(byStatus.map((s) => [s._id, s.n])) as Record<string, number>,
     top,
-    low,
+    soldOut,
     pendingReviews,
     awaiting,
     recent,

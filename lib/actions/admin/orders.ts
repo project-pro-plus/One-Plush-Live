@@ -4,7 +4,6 @@ import { after } from "next/server";
 import { updateTag } from "next/cache";
 import { trusted, Types } from "mongoose";
 import { fail, guarded, parse } from "@/lib/admin/action";
-import { notifyStaff } from "@/lib/admin/notify";
 import {
   addressInput,
   manualOrderInput,
@@ -28,25 +27,10 @@ import { changeStatus, confirmPayment, ensureInvoiceNumber, recordRefund } from 
 import { createManualOrder } from "@/lib/orders/manual";
 import { refreshShelf } from "@/lib/orders/shelf";
 import { STATUS_LABEL } from "@/lib/orders/status";
-import type { Touched } from "@/lib/orders/stock";
 import { HttpError } from "@/lib/security/http";
+import { variantLabel } from "@/lib/catalog/variant-base";
 import { Order } from "@/models/Order";
 import { Product } from "@/models/Product";
-
-const lowStockAlert = (touched: Touched[]) => {
-  const low = touched.flatMap((t) => t.low);
-  return (
-    low.length > 0 &&
-    notifyStaff({
-      type: "low_stock",
-      title: "Low stock",
-      body: low.join(" · "),
-      href: "/admin/inventory?level=low",
-      roles: ["super_admin", "admin", "manager", "inventory_staff"],
-      email: true,
-    })
-  );
-};
 
 const orderLabel = async (id: string) => (await Order.findById(id).select("orderNumber").lean())?.orderNumber ?? id;
 
@@ -72,7 +56,7 @@ export async function changeOrderStatusAction(input: unknown): Promise<AdminResu
     refreshShelf(touched, updateTag);
     const label = await orderLabel(d.id);
     await log("order.status", { type: "order", id: d.id, label }, { after: { status: d.to, note: d.note } });
-    after(() => Promise.all([notify && sendStatusEmail(d.id, d.to, d.note || undefined), lowStockAlert(touched)]));
+    if (notify) after(() => sendStatusEmail(d.id, d.to, d.note || undefined));
     return {
       ok: true,
       message: `${label} is now “${STATUS_LABEL[d.to]}”${notify ? " — the customer was emailed" : ""}.`,
@@ -89,7 +73,7 @@ export async function confirmPaymentAction(id: unknown): Promise<AdminResult> {
     const label = await orderLabel(orderId);
     await log("order.payment_confirmed", { type: "order", id: orderId, label }, { after: { method: r.method } });
     // A bank transfer confirms the order now: the customer gets their confirmation.
-    if (r.method === "bank_transfer") after(() => Promise.all([sendOrderPlaced(orderId), lowStockAlert(r.touched)]));
+    if (r.method === "bank_transfer") after(() => sendOrderPlaced(orderId));
     return {
       ok: true,
       message: r.method === "cod" ? "Cash collection recorded." : "Payment confirmed — the order is now paid.",
@@ -280,12 +264,8 @@ export async function createManualOrderAction(input: unknown): Promise<AdminResu
         refreshShelf(p.touched, updateTag);
       }
     }
-    after(() =>
-      Promise.all([
-        d.sendEmail && (d.payment === "cod" || paid ? sendOrderPlaced(r.orderId) : sendOrderConfirmation(r.orderId)),
-        lowStockAlert(r.touched),
-      ]),
-    );
+    if (d.sendEmail)
+      after(() => (d.payment === "cod" || paid ? sendOrderPlaced(r.orderId) : sendOrderConfirmation(r.orderId)));
     return { ok: true, message: `Order ${r.orderNumber} created.`, data: { id: r.orderId } };
   });
 }
@@ -318,7 +298,7 @@ export async function searchVariantsAction(q: unknown): Promise<AdminResult<Vari
         .map((v) => ({
           variantId: String((v as { _id?: unknown })._id),
           title: `${p.brandName} ${p.title}`,
-          variant: v.name || [v.shade?.name, v.size].filter(Boolean).join(" · ") || null,
+          variant: variantLabel(v) || null,
           sku: v.sku,
           priceCents: v.priceCents,
           available: p.availability === "preorder" ? null : v.stock - v.reserved,

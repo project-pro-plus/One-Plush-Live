@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { Trash2 } from "lucide-react";
 import {
   Btn,
   Check,
@@ -27,8 +28,15 @@ import {
   saveCategoryAction,
   saveCollectionAction,
 } from "@/lib/actions/admin/catalog";
-import type { AttributeInput, BrandInput, CategoryInput, CollectionInput } from "@/lib/admin/catalog-schemas";
+import {
+  VARIANT_KEYS,
+  type AttributeInput,
+  type BrandInput,
+  type CategoryInput,
+  type CollectionInput,
+} from "@/lib/admin/catalog-schemas";
 import { slugify } from "@/lib/admin/fields";
+import { control } from "@/components/admin/ui-classes";
 import type { MediaAsset } from "@/lib/media/url";
 
 type Img = MediaAsset | null;
@@ -295,10 +303,15 @@ export function AttributeForm({ id, initial }: { id: string | null; initial: Req
   const save = useAdminAction((x: typeof v) => saveAttributeAction(id, x));
   const del = useAdminAction((x: string) => deleteAttributeAction(x), { refresh: false });
   const f = save.fieldError;
-  const values = lines(valuesText).map((label) => ({
-    label,
-    value: initial.values.find((x) => x.label === label)?.value ?? slugify(label),
-  }));
+  const isVariant = VARIANT_KEYS.includes(initial.key);
+  const isColor = initial.key === "color";
+  const [colors, setColors] = useState(initial.values.map((x) => ({ ...x, hex: x.hex ?? "#c9a96e" })));
+  const slugOf = (label: string) => initial.values.find((x) => x.label === label)?.value ?? slugify(label);
+  const values = isColor
+    ? colors
+        .filter((c) => c.label.trim())
+        .map((c) => ({ label: c.label.trim(), value: slugOf(c.label.trim()), hex: c.hex }))
+    : lines(valuesText).map((label) => ({ label, value: slugOf(label) }));
   return (
     <div className="max-w-2xl space-y-6">
       <Notice result={save.result ?? del.result} />
@@ -307,27 +320,60 @@ export function AttributeForm({ id, initial }: { id: string | null; initial: Req
           <Input label="Name" value={v.name} error={f("name")} onChange={(e) => setV({ ...v, name: e.target.value })} />
           <Input
             label="Key"
-            hint="Used in filter links. Don’t change it once in use."
+            hint={isVariant ? "Fixed for variant attributes." : "Used in filter links. Don’t change it once in use."}
+            disabled={isVariant}
             value={v.key}
             error={f("key")}
             onChange={(e) => setV({ ...v, key: e.target.value })}
           />
         </div>
-        <TextArea
-          className="mt-4"
-          label="Values (one per line)"
-          rows={8}
-          value={valuesText}
-          error={f("values")}
-          onChange={(e) => setValuesText(e.target.value)}
-        />
-        <div className="mt-4 flex flex-wrap gap-6">
-          <Check
-            label="Use as a filter"
-            checked={v.filterable}
-            onChange={(e) => setV({ ...v, filterable: e.target.checked })}
+        {isColor ? (
+          <div className="mt-4 space-y-2">
+            <p className="text-[0.66rem] font-medium tracking-[0.12em] uppercase">Colors</p>
+            {colors.map((c, i) => (
+              <div key={i} className="flex gap-2">
+                <input
+                  type="color"
+                  aria-label={`Swatch for ${c.label || "new color"}`}
+                  value={c.hex}
+                  onChange={(e) => setColors(colors.map((x, j) => (j === i ? { ...x, hex: e.target.value } : x)))}
+                  className="h-10 w-11 shrink-0 border border-line bg-white"
+                />
+                <input
+                  aria-label="Color name"
+                  className={control}
+                  value={c.label}
+                  onChange={(e) => setColors(colors.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)))}
+                />
+                <Btn
+                  variant="ghost"
+                  aria-label={`Remove ${c.label || "color"}`}
+                  onClick={() => setColors(colors.filter((_, j) => j !== i))}
+                >
+                  <Trash2 className="size-4" />
+                </Btn>
+              </div>
+            ))}
+            {f("values") && <p className="text-xs text-danger">{f("values")}</p>}
+            <Btn variant="outline" onClick={() => setColors([...colors, { value: "", label: "", hex: "#c9a96e" }])}>
+              Add color
+            </Btn>
+          </div>
+        ) : (
+          <TextArea
+            className="mt-4"
+            label="Values (one per line)"
+            rows={8}
+            value={valuesText}
+            error={f("values")}
+            onChange={(e) => setValuesText(e.target.value)}
           />
-        </div>
+        )}
+        {isVariant && (
+          <p className="mt-3 text-xs text-taupe-strong">
+            These are suggestions for new variants. Products already saved keep the size or color they have.
+          </p>
+        )}
       </Panel>
       <Actions
         what="attribute"
@@ -338,7 +384,9 @@ export function AttributeForm({ id, initial }: { id: string | null; initial: Req
             (r) => r.ok && !id && r.data && router.replace(`/admin/catalog/attributes/${r.data.id}`),
           )
         }
-        onDelete={id ? () => del.run(id, (r) => r.ok && router.replace("/admin/catalog/attributes")) : undefined}
+        onDelete={
+          id && !isVariant ? () => del.run(id, (r) => r.ok && router.replace("/admin/catalog/attributes")) : undefined
+        }
         deleting={del.pending}
       />
     </div>

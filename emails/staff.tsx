@@ -1,6 +1,6 @@
 import { CTA, EmailLayout, Heading, P } from "./layout";
 
-/** Short alert to the store's own inbox (payment problems, low stock, new reviews). */
+/** Short alert to the store's own inbox (payment problems, new reviews). */
 export function StaffAlert({ title, body, url }: { title: string; body: string; url?: string }) {
   return (
     <EmailLayout preview={title}>

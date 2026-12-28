@@ -1,7 +1,7 @@
 /**
  * Inline-SVG "still-life" recipe drawn by <ProductArt> while a product has no
  * photography yet. Chosen deterministically from the product's category and
- * shade, so every product gets a fitting, stable illustration (zero requests).
+ * color, so every product gets a fitting, stable illustration (zero requests).
  */
 
 export type ArtShape = "dropper" | "jar" | "tube" | "perfume" | "lipstick" | "compact" | "pump";
@@ -55,11 +55,11 @@ function panel(hex: string): string {
   return `#${[r, g, b].map((c) => c.toString(16).padStart(2, "0")).join("")}`;
 }
 
-export function artFor(p: { slug: string; categoryPath: string; shadeHex?: string | null }): ProductArtSpec {
+export function artFor(p: { slug: string; categoryPath: string; colorHex?: string | null }): ProductArtSpec {
   const shape = SHAPES.find(([re]) => re.test(p.categoryPath))?.[1] ?? "jar";
   const [tint, cap, bg] = PALETTES[hash(p.slug) % PALETTES.length];
-  if (p.shadeHex && /^#[0-9a-f]{6}$/i.test(p.shadeHex)) {
-    return { shape, tint: p.shadeHex, cap: shape === "lipstick" ? "#c9a96e" : cap, bg: panel(p.shadeHex) };
+  if (p.colorHex && /^#[0-9a-f]{6}$/i.test(p.colorHex)) {
+    return { shape, tint: p.colorHex, cap: shape === "lipstick" ? "#c9a96e" : cap, bg: panel(p.colorHex) };
   }
   return { shape, tint, cap, bg };
 }

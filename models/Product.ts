@@ -2,19 +2,16 @@ import { Schema, model, models, type InferSchemaType, type Model } from "mongoos
 import { cents, imageRefSchema, seoSchema, toJSONOptions } from "@/models/_shared";
 
 /**
- * A sellable variant (shade / size). Every product has at least one variant —
+ * A sellable variant (color / size). Every product has at least one variant —
  * a product without options has a single default variant. Stock lives here.
  */
 const variantSchema = new Schema(
   {
     sku: { type: String, required: true, trim: true, uppercase: true, maxlength: 40 },
-    barcode: { type: String, trim: true, maxlength: 32 },
     name: { type: String, trim: true, maxlength: 80 }, // "Berry · 20 g"
-    shade: {
+    color: {
       name: { type: String, trim: true, maxlength: 60 },
       hex: { type: String, match: /^#[0-9a-fA-F]{6}$/ },
-      family: { type: String, maxlength: 30 }, // "Pink", "Nude", "Deep"
-      swatch: imageRefSchema, // slot: shade-swatch (1:1)
     },
     size: { type: String, trim: true, maxlength: 30 }, // "50 ml"
     priceCents: cents(),
@@ -22,8 +19,6 @@ const variantSchema = new Schema(
     costCents: { ...cents(false), select: false }, // profit reports only
     stock: { type: Number, default: 0, min: 0, validate: Number.isInteger },
     reserved: { type: Number, default: 0, min: 0, validate: Number.isInteger }, // held by unpaid orders
-    lowStockThreshold: { type: Number, default: 3, min: 0 },
-    weightGrams: { type: Number, min: 0 },
     image: imageRefSchema, // optional variant-specific photo (slot: product)
     isDefault: { type: Boolean, default: false },
     active: { type: Boolean, default: true },
@@ -61,8 +56,18 @@ const productSchema = new Schema(
       type: [imageRefSchema], // slot: product (4:5). [0] = main, [1] = hover
       validate: [(v: unknown[]) => v.length <= 12, "Up to 12 images"],
     },
-    videoUrl: { type: String, maxlength: 500 },
+    videoUrl: { type: String, maxlength: 500 }, // key in the media bucket: "videos/<hash>.mp4"
 
+    /** The product's own price, sale price, size and color, which variants inherit (lib/catalog/variant-base.ts). */
+    base: {
+      priceCents: cents(false),
+      compareAtCents: cents(false),
+      size: { type: String, trim: true, maxlength: 30 },
+      color: {
+        name: { type: String, trim: true, maxlength: 60 },
+        hex: { type: String, match: /^#[0-9a-fA-F]{6}$/ },
+      },
+    },
     variants: {
       type: [variantSchema],
       validate: [(v: unknown[]) => v.length >= 1 && v.length <= 60, "A product needs 1–60 variants"],
@@ -80,7 +85,6 @@ const productSchema = new Schema(
       concerns: [String],
       finish: [String],
       preferences: [String], // vegan, cruelty-free, fragrance-free …
-      shadeFamilies: [String],
     },
 
     flags: {
@@ -100,7 +104,6 @@ const productSchema = new Schema(
 
 type VariantFields = {
   active: boolean;
-  shade?: { family?: string | null } | null;
   priceCents: number;
   compareAtCents?: number | null;
   stock: number;
@@ -123,19 +126,6 @@ productSchema.pre("validate", function syncDerived() {
     doc.priceFromCents = Math.min(...active.map((v) => v.priceCents));
     doc.onSale = active.some((v) => v.compareAtCents != null && v.compareAtCents > v.priceCents);
     doc.inStock = active.some((v) => v.stock - v.reserved > 0);
-    // Shade families as filter slugs ("Pink" → "pink"), derived from the variants.
-    const families = active
-      .map((v) =>
-        v.shade?.family
-          ?.trim()
-          .toLowerCase()
-          .replace(/[^a-z0-9]+/g, "-")
-          .replace(/^-|-$/g, ""),
-      )
-      .filter((f): f is string => !!f);
-    (this as unknown as { set(path: string, v: unknown): void }).set("attributes.shadeFamilies", [
-      ...new Set(families),
-    ]);
   }
   if (doc.variants.length && !doc.variants.some((v) => v.isDefault)) doc.variants[0].isDefault = true;
   if (doc.status === "active" && !doc.publishedAt) doc.publishedAt = new Date();

@@ -7,13 +7,13 @@ import { TAGS } from "@/lib/catalog/tags";
 import { connectDb, isDbConfigured } from "@/lib/db/connect";
 import { toAsset, type ImageRef } from "@/lib/media/ref";
 import { mediaSrc, type MediaAsset } from "@/lib/media/url";
-import { arrangeMenu, footerNav, mainNav, type NavColumn, type NavItem } from "@/lib/nav";
+import { arrangeFooter, arrangeMenu, footerNav, mainNav, type FooterColumn, type NavItem } from "@/lib/nav";
 import { Banner, Setting } from "@/models/Content";
 
 export type StoreContent = {
   settings: SiteSettings;
   nav: NavItem[];
-  footer: NavColumn[];
+  footer: FooterColumn[];
   home: { key: HomeSectionKey; visible: boolean }[];
 };
 
@@ -83,7 +83,7 @@ export async function getStoreContent(): Promise<StoreContent> {
   return {
     settings,
     nav: main.success ? arrangeMenu(main.data) : mainNav,
-    footer: footer.success && footer.data.length ? footer.data : footerNav,
+    footer: footer.success ? arrangeFooter(footer.data) : footerNav,
     home,
   };
 }

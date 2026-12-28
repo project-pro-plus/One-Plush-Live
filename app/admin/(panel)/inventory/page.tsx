@@ -16,6 +16,7 @@ import {
   pageOf,
   td,
 } from "@/components/admin/ui";
+import { variantLabel } from "@/lib/catalog/variant-base";
 import { openPage } from "@/lib/admin/load";
 import { Product } from "@/models";
 import { trusted } from "mongoose";
@@ -42,15 +43,10 @@ async function InventoryPageContent({ searchParams }: PageProps<"/admin/inventor
   const match: Record<string, unknown> = { status: trusted({ $ne: "archived" }) };
   if (q) {
     const rx = trusted({ $regex: esc(q), $options: "i" });
-    match.$or = [{ title: rx }, { brandName: rx }, { "variants.sku": rx }, { "variants.barcode": rx }];
+    match.$or = [{ title: rx }, { brandName: rx }, { "variants.sku": rx }];
   }
   const avail = { $subtract: ["$variants.stock", "$variants.reserved"] };
-  const levelMatch =
-    level === "out"
-      ? [{ $match: { $expr: { $lte: [avail, 0] } } }]
-      : level === "low"
-        ? [{ $match: { $expr: { $and: [{ $gt: [avail, 0] }, { $lte: [avail, "$variants.lowStockThreshold"] }] } } }]
-        : [];
+  const levelMatch = level === "out" ? [{ $match: { $expr: { $lte: [avail, 0] } } }] : [];
   const [out] = await Product.aggregate<{
     rows: {
       _id: unknown;
@@ -60,11 +56,10 @@ async function InventoryPageContent({ searchParams }: PageProps<"/admin/inventor
       variants: {
         sku: string;
         name?: string;
-        shade?: { name?: string };
+        color?: { name?: string };
         size?: string;
         stock: number;
         reserved: number;
-        lowStockThreshold: number;
         active: boolean;
       };
     }[];
@@ -117,7 +112,6 @@ async function InventoryPageContent({ searchParams }: PageProps<"/admin/inventor
         <FilterField label="Level">
           <select name="level" defaultValue={level} className={control}>
             <option value="">All</option>
-            <option value="low">Low</option>
             <option value="out">Sold out</option>
           </select>
         </FilterField>
@@ -127,7 +121,7 @@ async function InventoryPageContent({ searchParams }: PageProps<"/admin/inventor
           {out.rows.map((r) => {
             const v = r.variants;
             const available = v.stock - v.reserved;
-            const label = v.name || [v.shade?.name, v.size].filter(Boolean).join(" · ");
+            const label = variantLabel(v);
             return (
               <tr key={`${r._id}-${v.sku}`}>
                 <td className={td}>
@@ -148,8 +142,6 @@ async function InventoryPageContent({ searchParams }: PageProps<"/admin/inventor
                     <Badge tone={r.availability === "preorder" ? "warn" : "bad"}>
                       {r.availability === "preorder" ? "Pre-order" : "Sold out"}
                     </Badge>
-                  ) : available <= v.lowStockThreshold ? (
-                    <Badge tone="warn">{available} · low</Badge>
                   ) : (
                     available
                   )}

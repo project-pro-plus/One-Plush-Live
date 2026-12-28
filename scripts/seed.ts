@@ -9,6 +9,8 @@
  */
 import mongoose, { Types, trusted, type Document, type Model } from "mongoose";
 import { hash } from "@node-rs/argon2";
+import { slugify } from "@/lib/admin/fields";
+import { baseFrom } from "@/lib/catalog/variant-base";
 import { dbName } from "@/lib/config/app";
 import { getSiteSettings } from "@/lib/config/site";
 import {
@@ -183,6 +185,24 @@ async function seedAttributes() {
       },
     );
   }
+  const variants = PRODUCTS.flatMap((p) => p.variants);
+  const sizes = new Map(variants.flatMap((v) => (v.size ? [[slugify(v.size), v.size] as const] : [])));
+  const colors = new Map(variants.flatMap((v) => (v.color ? [[slugify(v.color.name), v.color] as const] : [])));
+  await upsert(
+    Attribute,
+    { key: "size" },
+    { name: "Size", kind: "variant", position: 4, values: [...sizes].map(([value, label]) => ({ value, label })) },
+  );
+  await upsert(
+    Attribute,
+    { key: "color" },
+    {
+      name: "Color",
+      kind: "variant",
+      position: 5,
+      values: [...colors].map(([value, c]) => ({ value, label: c.name, hex: c.hex })),
+    },
+  );
 }
 
 async function seedProducts(
@@ -225,10 +245,18 @@ async function seedProducts(
         attributes: p.attributes ?? {},
         flags: { featured: false, bestSeller: false, newArrival: false, ...p.flags },
         status: "active",
+        base: baseFrom(
+          p.variants.map((v, i) => ({
+            priceCents: rs(v.price),
+            compareAtCents: v.compareAt ? rs(v.compareAt) : undefined,
+            size: v.size,
+            color: v.color,
+            isDefault: i === 0,
+          })),
+        ),
         variants: p.variants.map((v, i) => ({
           sku: v.sku,
-          name: [v.shade?.name, v.size].filter(Boolean).join(" · ") || undefined,
-          shade: v.shade,
+          color: v.color,
           size: v.size,
           priceCents: rs(v.price),
           compareAtCents: v.compareAt ? rs(v.compareAt) : undefined,

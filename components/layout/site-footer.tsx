@@ -5,12 +5,12 @@ import { FacebookIcon, InstagramIcon, TikTokIcon, WhatsAppIcon } from "@/compone
 import { CopyrightYear } from "@/components/layout/copyright-year";
 import { CookieSettingsLink } from "@/components/consent/cookie-banner";
 import { FooterNewsletter } from "@/components/layout/footer-newsletter";
-import type { NavColumn } from "@/lib/nav";
+import type { FooterColumn } from "@/lib/nav";
 import type { SiteSettings } from "@/lib/config/site";
 
 const paymentMethods = ["Visa", "Mastercard", "Amex", "eZ Cash", "Genie", "Cash on Delivery"];
 
-export function SiteFooter({ settings, columns }: { settings: SiteSettings; columns: NavColumn[] }) {
+export function SiteFooter({ settings, columns }: { settings: SiteSettings; columns: FooterColumn[] }) {
   const { phone, email, location, social, heritage } = settings;
   const whatsapp = `https://wa.me/${phone.whatsapp}`;
   const socials = [
@@ -67,7 +67,7 @@ export function SiteFooter({ settings, columns }: { settings: SiteSettings; colu
 
         {/* Link columns */}
         {columns.map((col, i) => (
-          <nav key={col.title} aria-label={col.title} className="md:col-span-4 lg:col-span-2">
+          <nav key={col.key} aria-label={col.title} className="md:col-span-4 lg:col-span-2">
             <p className="eyebrow mb-5">{col.title}</p>
             <ul className="space-y-1">
               {col.links.map((l) => (

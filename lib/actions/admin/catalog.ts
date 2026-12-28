@@ -3,7 +3,7 @@
 import { updateTag } from "next/cache";
 import { guarded, parse, setOrUnset, snapshot } from "@/lib/admin/action";
 import { assertNoLoop, rebuildCategoryPaths } from "@/lib/admin/catalog";
-import { attributeInput, brandInput, categoryInput, collectionInput } from "@/lib/admin/catalog-schemas";
+import { attributeInput, brandInput, categoryInput, collectionInput, VARIANT_KEYS } from "@/lib/admin/catalog-schemas";
 import { objectId, toImageRef } from "@/lib/admin/fields";
 import { cleanHtml } from "@/lib/admin/html";
 import type { AdminResult } from "@/lib/admin/types";
@@ -116,9 +116,16 @@ export async function saveAttributeAction(id: string | null, input: unknown): Pr
     const d = parse(attributeInput, input);
     const key = idOrNull(id);
     const before = key ? await Attribute.findById(key).lean() : null;
+    const kind = VARIANT_KEYS.includes(d.key) ? "variant" : "filter";
+    if (before?.kind === "variant" && before.key !== d.key)
+      throw new HttpError(400, "The key of a variant attribute can’t be changed.");
     const saved = key
-      ? await Attribute.findByIdAndUpdate(key, { $set: d }, { returnDocument: "after", runValidators: true })
-      : await Attribute.create(d);
+      ? await Attribute.findByIdAndUpdate(
+          key,
+          { $set: { ...d, kind } },
+          { returnDocument: "after", runValidators: true },
+        )
+      : await Attribute.create({ ...d, kind });
     if (!saved) throw new HttpError(404, "That attribute no longer exists.");
     await log(
       key ? "attribute.update" : "attribute.create",
@@ -132,7 +139,10 @@ export async function saveAttributeAction(id: string | null, input: unknown): Pr
 
 export async function deleteAttributeAction(id: string): Promise<AdminResult> {
   return guarded("catalog:edit", async ({ log }) => {
-    const a = await Attribute.findByIdAndDelete(parse(objectId, id)).lean();
+    const key = parse(objectId, id);
+    if (await Attribute.exists({ _id: key, kind: "variant" }))
+      throw new HttpError(400, "Size and color are used by product variants and can’t be deleted.");
+    const a = await Attribute.findByIdAndDelete(key).lean();
     await log("attribute.delete", { type: "attribute", id, label: a?.name }, { before: snapshot(a) });
     updateTag(TAGS.attributes);
     return { ok: true, message: "Attribute deleted." };

@@ -1,13 +1,15 @@
 /**
  * Main navigation + mega-menu content. Links, columns and promo cards are changed here;
- * Admin → Content → Menus only changes the main menu's labels and order.
- * Each main item needs its own `href`: saved labels and order are matched by it.
+ * Admin → Content → Menus only changes the labels and order of the main menu and footer.
+ * Each main item, and each link within a footer column, needs its own `href`: saved labels and order are matched by it.
  */
 import { brands } from "@/lib/demo/catalog";
 import type { MediaAsset } from "@/lib/media/url";
 
 export type NavLink = { label: string; href: string };
 export type NavColumn = { title: string; links: NavLink[] };
+/** `key` never changes: the admin's saved titles and order are matched by it. */
+export type FooterColumn = NavColumn & { key: string };
 export type NavItem = {
   label: string;
   href: string;
@@ -105,7 +107,6 @@ export const mainNav: NavItem[] = [
       {
         title: "Edits",
         links: [
-          { label: "Shade finder", href: "/shade-finder" },
           { label: "Matte finish", href: "/c/makeup?finish=matte" },
           { label: "Dewy finish", href: "/c/makeup?finish=dewy" },
         ],
@@ -170,10 +171,10 @@ export const mainNav: NavItem[] = [
   { label: "Pre-Order", href: "/pre-order" },
 ];
 
-/** The main menu with the labels and order saved in the admin. Items the admin has not saved yet go last. */
-export function arrangeMenu(saved: { label: string; href: string }[]): NavItem[] {
-  const left = new Map(mainNav.map((m) => [m.href, m]));
-  const out: NavItem[] = [];
+/** Items from the code with the labels and order saved in the admin, matched by `href`. Unsaved ones go last. */
+function arrange<T extends NavLink>(items: T[], saved: NavLink[]): T[] {
+  const left = new Map(items.map((m) => [m.href, m]));
+  const out: T[] = [];
   for (const { label, href } of saved) {
     const item = left.get(href);
     if (!item) continue;
@@ -183,8 +184,24 @@ export function arrangeMenu(saved: { label: string; href: string }[]): NavItem[]
   return [...out, ...left.values()];
 }
 
-export const footerNav: NavColumn[] = [
+export const arrangeMenu = (saved: NavLink[]): NavItem[] => arrange(mainNav, saved);
+
+/** The footer with the titles, labels and order saved in the admin. Columns are matched by `key`. */
+export function arrangeFooter(saved: FooterColumn[]): FooterColumn[] {
+  const left = new Map(footerNav.map((c) => [c.key, c]));
+  const out: FooterColumn[] = [];
+  for (const { key, title, links } of saved) {
+    const col = left.get(key);
+    if (!col) continue;
+    left.delete(key);
+    out.push({ key, title, links: arrange(col.links, links) });
+  }
+  return [...out, ...left.values()];
+}
+
+export const footerNav: FooterColumn[] = [
   {
+    key: "shop",
     title: "Shop",
     links: [
       { label: "Skincare", href: "/c/skincare" },
@@ -197,6 +214,7 @@ export const footerNav: NavColumn[] = [
     ],
   },
   {
+    key: "help",
     title: "Help",
     links: [
       { label: "Track your order", href: "/track" },
@@ -208,6 +226,7 @@ export const footerNav: NavColumn[] = [
     ],
   },
   {
+    key: "about",
     title: "About",
     links: [
       { label: "About us", href: "/about" },

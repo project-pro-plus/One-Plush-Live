@@ -121,7 +121,7 @@ type SuggestRow = {
   brandName: string;
   categoryPaths: string[];
   priceFromCents: number;
-  variants: { priceCents: number; active: boolean; shade?: { hex?: string } }[];
+  variants: { priceCents: number; active: boolean; color?: { hex?: string } }[];
   images?: (Omit<MediaAsset, "blurDataURL" | "alt"> & { blurDataURL?: string; alt?: string })[];
 };
 
@@ -159,7 +159,7 @@ export async function getSuggestions(
         priceCents: r.priceFromCents,
         priceVaries: new Set(active.map((v) => v.priceCents)).size > 1,
         image: img ? { ...img, blurDataURL: img.blurDataURL ?? "", alt: img.alt ?? "" } : null,
-        art: artFor({ slug: r.slug, categoryPath: leaf, shadeHex: active[0]?.shade?.hex }),
+        art: artFor({ slug: r.slug, categoryPath: leaf, colorHex: active[0]?.color?.hex }),
       };
     }),
     brands: brands.filter((b) => nearlyStarts(b.name, q)).slice(0, 4),

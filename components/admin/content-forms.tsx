@@ -28,8 +28,8 @@ import {
 } from "@/lib/actions/admin/content";
 import { slugify } from "@/lib/admin/fields";
 import { HOME_SECTIONS, type HomeSectionKey } from "@/lib/content/schemas";
-import { columnsToText, textToColumns, type LinkColumn } from "@/lib/content/links-text";
 import type { MediaAsset } from "@/lib/media/url";
+import type { FooterColumn } from "@/lib/nav";
 
 function move<T>(list: T[], i: number, d: -1 | 1): T[] {
   const j = i + d;
@@ -60,20 +60,20 @@ function SaveBar({
   );
 }
 
-const LINKS_HINT = "One link per line as “Label | /address”. Start a column with “## Title”.";
-
 /* ─────────────────────────── Menus & announcements ─────────────────────────── */
 
 export type NavigationValue = {
   main: { label: string; href: string }[];
-  footer: LinkColumn[];
+  footer: FooterColumn[];
   announcements: { text: string; href: string; active: boolean }[];
 };
 
 export function NavigationForm({ initial }: { initial: NavigationValue }) {
   const [main, setMain] = useState(initial.main);
-  const [footer, setFooter] = useState(columnsToText(initial.footer));
+  const [footer, setFooter] = useState(initial.footer);
   const [ann, setAnn] = useState(initial.announcements);
+  const setColumn = (i: number, patch: Partial<FooterColumn>) =>
+    setFooter(footer.map((c, j) => (j === i ? { ...c, ...patch } : c)));
   const save = useAdminAction(saveNavigationAction);
   const f = save.fieldError;
   return (
@@ -148,16 +148,76 @@ export function NavigationForm({ initial }: { initial: NavigationValue }) {
         </ol>
       </Panel>
 
-      <Panel title="Footer links">
-        <TextArea
-          label="Footer columns"
-          hint={LINKS_HINT}
-          rows={18}
-          className="font-mono text-xs"
-          value={footer}
-          error={f("footer")}
-          onChange={(e) => setFooter(e.target.value)}
-        />
+      <Panel
+        title="Footer links"
+        description="Change the wording and the order. Which links are shown, and where they go, is set in the code."
+      >
+        <div className="grid items-start gap-5 lg:grid-cols-3">
+          {footer.map((c, i) => (
+            <fieldset key={c.key} className="min-w-0 border border-line bg-white p-4">
+              <legend className="sr-only">{c.title}</legend>
+              <div className="flex items-end gap-1">
+                <div className="min-w-0 flex-1">
+                  <Input
+                    label="Column title"
+                    maxLength={40}
+                    value={c.title}
+                    error={f(`footer.${i}.title`)}
+                    onChange={(e) => setColumn(i, { title: e.target.value })}
+                  />
+                </div>
+                <Btn
+                  variant="ghost"
+                  aria-label={`Move column ${c.title} earlier`}
+                  onClick={() => setFooter(move(footer, i, -1))}
+                >
+                  <ArrowUp className="size-4 lg:-rotate-90" />
+                </Btn>
+                <Btn
+                  variant="ghost"
+                  aria-label={`Move column ${c.title} later`}
+                  onClick={() => setFooter(move(footer, i, 1))}
+                >
+                  <ArrowDown className="size-4 lg:-rotate-90" />
+                </Btn>
+              </div>
+              <ol className="mt-4 space-y-3 border-t border-line pt-4">
+                {c.links.map((l, j) => (
+                  <li key={l.href} className="flex items-end gap-1">
+                    <div className="min-w-0 flex-1">
+                      <Input
+                        label="Label"
+                        hint={l.href}
+                        maxLength={60}
+                        value={l.label}
+                        error={f(`footer.${i}.links.${j}.label`)}
+                        onChange={(e) =>
+                          setColumn(i, {
+                            links: c.links.map((x, k) => (k === j ? { ...x, label: e.target.value } : x)),
+                          })
+                        }
+                      />
+                    </div>
+                    <Btn
+                      variant="ghost"
+                      aria-label={`Move ${l.label} up`}
+                      onClick={() => setColumn(i, { links: move(c.links, j, -1) })}
+                    >
+                      <ArrowUp className="size-4" />
+                    </Btn>
+                    <Btn
+                      variant="ghost"
+                      aria-label={`Move ${l.label} down`}
+                      onClick={() => setColumn(i, { links: move(c.links, j, 1) })}
+                    >
+                      <ArrowDown className="size-4" />
+                    </Btn>
+                  </li>
+                ))}
+              </ol>
+            </fieldset>
+          ))}
+        </div>
       </Panel>
 
       <SaveBar
@@ -165,7 +225,7 @@ export function NavigationForm({ initial }: { initial: NavigationValue }) {
         onSave={() =>
           save.run({
             main,
-            footer: textToColumns(footer),
+            footer,
             announcements: ann,
           })
         }

@@ -62,13 +62,23 @@ export type CategoryDoc = InferSchemaType<typeof categorySchema>;
 export const Category = (models.Category as Model<CategoryDoc>) || model<CategoryDoc>("Category", categorySchema);
 
 /* ───────────────────────────── Attribute ───────────────────────────── */
-/** Filterable facets (skin type, concern, finish, preference, shade family …). */
+/**
+ * filter  — facets shoppers filter listings by (skin type, concern, finish, preference).
+ * variant — the choices offered when adding product variants: "size" and "color".
+ */
 const attributeSchema = new Schema(
   {
     key: { ...slug, unique: true }, // "skin-type"
     name: { type: String, required: true, maxlength: 60 },
-    values: [{ _id: false, value: { ...slug }, label: { type: String, required: true, maxlength: 60 } }],
-    filterable: { type: Boolean, default: true },
+    kind: { type: String, enum: ["filter", "variant"], default: "filter" },
+    values: [
+      {
+        _id: false,
+        value: { ...slug },
+        label: { type: String, required: true, maxlength: 60 },
+        hex: { type: String, match: /^#[0-9a-fA-F]{6}$/ }, // colors only
+      },
+    ],
     position: { type: Number, default: 0 },
   },
   { timestamps: true, toJSON: toJSONOptions },

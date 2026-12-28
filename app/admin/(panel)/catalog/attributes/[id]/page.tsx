@@ -32,8 +32,7 @@ async function AttributePageContent({ params }: PageProps<"/admin/catalog/attrib
         initial={{
           key: a?.key ?? "",
           name: a?.name ?? "",
-          values: (a?.values ?? []).map((v) => ({ value: v.value, label: v.label })),
-          filterable: a?.filterable ?? true,
+          values: (a?.values ?? []).map((v) => ({ value: v.value, label: v.label, hex: v.hex ?? undefined })),
           position: a?.position ?? 0,
         }}
       />

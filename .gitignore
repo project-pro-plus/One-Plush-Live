@@ -51,3 +51,6 @@ next-env.d.ts
 /e2e/.auth/
 /e2e/report/
 /e2e/results/
+
+# database backups made by scripts/
+/.backups/

@@ -120,7 +120,6 @@ function FacetOptions({ facet, idPrefix }: { facet: Facet; idPrefix: string }) {
                 >
                   {checked && <Check className="size-3 stroke-[2.5] text-cream" />}
                 </span>
-                {facet.key === "shade" && <ShadeDot family={v.value} />}
                 <span className="flex-1">{v.label}</span>
                 <span className="text-xs text-taupe-strong tabular-nums">{v.count}</span>
               </label>
@@ -139,28 +138,6 @@ function FacetOptions({ facet, idPrefix }: { facet: Facet; idPrefix: string }) {
       )}
     </fieldset>
   );
-}
-
-/** Representative colour per shade family (display only). */
-const FAMILY_HEX: Record<string, string> = {
-  nude: "#c99a86",
-  pink: "#d9768a",
-  berry: "#8e3550",
-  coral: "#e0806b",
-  red: "#b3263a",
-  brown: "#7a4b35",
-  plum: "#6d3556",
-  peach: "#efa98a",
-  light: "#f0d5bf",
-  medium: "#c99a74",
-  tan: "#a8754f",
-  deep: "#6b4230",
-};
-
-function ShadeDot({ family }: { family: string }) {
-  const hex = FAMILY_HEX[family];
-  if (!hex) return null;
-  return <span aria-hidden="true" className="size-3.5 rounded-full ring-1 ring-ink/10" style={{ background: hex }} />;
 }
 
 function Toggle({
@@ -311,7 +288,7 @@ export function ActiveFilters({ result }: { result: ListingResult }) {
   if (!chips.length) return null;
 
   const reset: Partial<Filters> = { sale: false, rating: null, min: null, max: null };
-  for (const k of ["cat", "brand", "skin", "concern", "finish", "shade", "pref", "size", "avail"] as FacetKey[]) {
+  for (const k of ["cat", "brand", "skin", "concern", "finish", "pref", "size", "avail"] as FacetKey[]) {
     (reset as Record<string, unknown>)[k] = [];
   }
   return (

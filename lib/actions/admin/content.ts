@@ -8,7 +8,7 @@ import { cleanHtml } from "@/lib/admin/html";
 import type { AdminResult } from "@/lib/admin/types";
 import { TAGS } from "@/lib/catalog/tags";
 import { bannerInput, homeInput, navigationInput, postInput } from "@/lib/content/schemas";
-import { arrangeMenu } from "@/lib/nav";
+import { arrangeFooter, arrangeMenu } from "@/lib/nav";
 import { HttpError } from "@/lib/security/http";
 import { Banner, Post, Product, Setting } from "@/models";
 
@@ -23,9 +23,9 @@ export async function saveNavigationAction(input: unknown): Promise<AdminResult>
   return guarded("content:edit", async ({ log }) => {
     const d = parse(navigationInput, input);
     const menus = {
-      // Only wording and order are kept; everything else about the main menu lives in lib/nav.ts.
+      // Only wording and order are kept; everything else about the menus lives in lib/nav.ts.
       main: arrangeMenu(d.main).map((m) => ({ label: m.label, href: m.href })),
-      footer: d.footer,
+      footer: arrangeFooter(d.footer),
     };
     const before = await Setting.findById("store").select("menus announcements").lean();
     await Setting.updateOne(

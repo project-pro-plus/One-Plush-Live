@@ -1,6 +1,7 @@
 import "server-only";
 import { trusted, type HydratedDocument, type Types } from "mongoose";
 import { artFor } from "@/lib/catalog/art";
+import { variantLabel } from "@/lib/catalog/variant-base";
 import { checkCoupon, type CouponCheck, type CouponIdentity } from "@/lib/cart/coupons";
 import { computeTotals, deliveryCost, lineTotal, subtotalOf, type PriceLine } from "@/lib/cart/pricing";
 import { applyPromotions, NO_PROMOS, type PromoOutcome } from "@/lib/cart/promotions";
@@ -35,8 +36,8 @@ export type CartOwner = { userId: string } | { guestId: string };
 export class CartError extends Error {}
 
 const GUEST_TTL = 30 * 24 * 3600_000;
-/** Used when a variant has no weight yet, so delivery is never priced as weightless. */
-export const FALLBACK_WEIGHT_GRAMS = 300;
+/** Products have no weight of their own: every item counts as this much for the “per extra kg” delivery fee. */
+export const ITEM_WEIGHT_GRAMS = 300;
 
 type CartRecord = HydratedDocument<CartDoc>;
 type LeanProduct = ProductDoc & { _id: Types.ObjectId };
@@ -55,9 +56,6 @@ export async function findCart(owner: CartOwner | null): Promise<CartRecord | nu
 }
 
 /* ───────────────────────────── reading ───────────────────────────── */
-
-export const variantLabel = (v: Pick<LeanVariant, "name" | "shade" | "size">) =>
-  v.name || [v.shade?.name, v.size].filter(Boolean).join(" · ");
 
 const leafPath = (paths: string[]) => [...paths].sort((a, b) => b.length - a.length)[0] ?? "";
 
@@ -108,7 +106,7 @@ export async function resolveLines(
           unitPriceCents: v.priceCents,
           onSale,
           qty,
-          weightGrams: v.weightGrams || FALLBACK_WEIGHT_GRAMS,
+          weightGrams: ITEM_WEIGHT_GRAMS,
         },
         view: {
           variantId: String(v._id),
@@ -127,7 +125,7 @@ export async function resolveLines(
           preOrderEtaDays: preorder ? (p.preOrderEtaDays ?? settings.preOrderEtaDays) : null,
           issue,
           image: toAsset((v.image ?? p.images?.[0]) as ImageRef | undefined),
-          art: artFor({ slug: p.slug, categoryPath, shadeHex: v.shade?.hex }),
+          art: artFor({ slug: p.slug, categoryPath, colorHex: v.color?.hex }),
         },
       },
     ];

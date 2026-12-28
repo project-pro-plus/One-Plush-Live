@@ -28,7 +28,6 @@ export type Filters = {
   skin: string[];
   concern: string[];
   finish: string[];
-  shade: string[];
   pref: string[];
   size: string[];
   avail: ("ready" | "preorder")[];
@@ -100,7 +99,6 @@ export function parseFilters(raw: Raw, opts: { hasQuery?: boolean } = {}): Filte
     skin: list(raw, "skin", SLUG),
     concern: list(raw, "concern", SLUG),
     finish: list(raw, "finish", SLUG),
-    shade: list(raw, "shade", SLUG),
     pref: list(raw, "pref", SLUG),
     size: list(raw, "size", SIZE),
     avail: list(raw, "avail", /^(ready|preorder)$/) as Filters["avail"],
@@ -114,7 +112,7 @@ export function parseFilters(raw: Raw, opts: { hasQuery?: boolean } = {}): Filte
   };
 }
 
-const MULTI: FacetKey[] = ["cat", "brand", "skin", "concern", "finish", "shade", "pref", "size", "avail"];
+const MULTI: FacetKey[] = ["cat", "brand", "skin", "concern", "finish", "pref", "size", "avail"];
 
 /** Canonical query string (stable order, defaults omitted) — also the cache key shape. */
 export function toSearchParams(f: Filters, opts: { q?: string; hasQuery?: boolean } = {}): URLSearchParams {

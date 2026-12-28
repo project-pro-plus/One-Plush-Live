@@ -7,8 +7,12 @@ const link = href.pipe(z.string().min(1, "Enter a link"));
 export const linkInput = z.strictObject({ label: requiredText(60), href: link });
 /** Admins change only the wording and order of the main menu; `href` says which item of lib/nav.ts it is. */
 export const menuItemInput = z.strictObject({ label: requiredText(40), href: link });
-export const footerColumnInput = z.strictObject({ title: requiredText(40), links: z.array(linkInput).max(15) });
-export type FooterColumn = z.output<typeof footerColumnInput>;
+/** The same for the footer; `key` says which column of lib/nav.ts it is. */
+export const footerColumnInput = z.strictObject({
+  key: z.string().min(1).max(40),
+  title: requiredText(40),
+  links: z.array(linkInput).max(30),
+});
 
 export const announcementInput = z.strictObject({
   text: requiredText(120),
@@ -28,7 +32,7 @@ export const navigationInput = z.strictObject({
         seen.add(key);
       });
     }),
-  footer: z.array(footerColumnInput).max(5),
+  footer: z.array(footerColumnInput).max(10),
   announcements: z.array(announcementInput).max(8),
 });
 export type NavigationInput = z.input<typeof navigationInput>;

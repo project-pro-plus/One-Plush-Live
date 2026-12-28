@@ -8,18 +8,15 @@ import type { MediaAsset } from "@/lib/media/url";
 export type VariantForm = {
   id: string | null;
   sku: string;
-  barcode: string;
   name: string;
-  shadeName: string;
-  shadeHex: string;
-  shadeFamily: string;
-  size: string;
+  /** Empty = the same as the product. */
   price: string;
-  compareAt: string;
+  sale: string;
+  size: string;
+  colorName: string;
+  colorHex: string;
   cost: string;
   stock: string;
-  lowStockThreshold: string;
-  weightGrams: string;
   image: MediaAsset | null;
   isDefault: boolean;
   active: boolean;
@@ -39,6 +36,11 @@ export type ProductForm = {
   benefits: string;
   images: MediaAsset[];
   videoUrl: string;
+  price: string;
+  sale: string;
+  size: string;
+  colorName: string;
+  colorHex: string;
   variants: VariantForm[];
   availability: "ready" | "preorder";
   preOrderEtaDays: string;
@@ -51,18 +53,14 @@ export type ProductForm = {
 export const emptyVariant = (): VariantForm => ({
   id: null,
   sku: "",
-  barcode: "",
   name: "",
-  shadeName: "",
-  shadeHex: "",
-  shadeFamily: "",
-  size: "",
   price: "",
-  compareAt: "",
+  sale: "",
+  size: "",
+  colorName: "",
+  colorHex: "",
   cost: "",
   stock: "0",
-  lowStockThreshold: "3",
-  weightGrams: "",
   image: null,
   isDefault: false,
   active: true,

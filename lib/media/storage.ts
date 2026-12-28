@@ -95,7 +95,7 @@ function r2Storage(): MediaStorage {
 }
 
 export const LOCAL_MEDIA_ROOT = path.join(process.cwd(), ".media");
-const SAFE_KEY = /^[a-z0-9][a-z0-9/_-]*(\.webp)?$/;
+const SAFE_KEY = /^[a-z0-9][a-z0-9/_-]*(\.(webp|mp4|webm))?$/;
 
 /** Resolves a key inside a local root, refusing anything that could escape it. */
 export function localPath(area: "incoming" | "public", key: string) {

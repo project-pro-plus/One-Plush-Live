@@ -18,7 +18,7 @@ type Slide = { kind: "image"; asset: MediaAsset } | { kind: "video"; src: string
 
 type GalleryProps = { title: string; images: MediaAsset[]; videoUrl: string | null; art: ProductArtSpec };
 
-/** Remounts when the selected shade has its own photo, so the gallery restarts on that photo. */
+/** Remounts when the selected color has its own photo, so the gallery restarts on that photo. */
 export function ProductGallery(props: GalleryProps) {
   const { variant } = useVariant();
   return <Gallery key={variant.image?.key ?? "product"} {...props} />;
@@ -26,7 +26,7 @@ export function ProductGallery(props: GalleryProps) {
 
 function Gallery({ title, images, videoUrl, art }: GalleryProps) {
   const { variant } = useVariant();
-  // The selected shade's own photo leads the gallery.
+  // The selected color's own photo leads the gallery.
   const ordered = variant.image ? [variant.image, ...images.filter((i) => i.key !== variant.image!.key)] : images;
   const slides: Slide[] = [
     ...ordered.map((asset) => ({ kind: "image" as const, asset })),
@@ -43,8 +43,8 @@ function Gallery({ title, images, videoUrl, art }: GalleryProps) {
   }
 
   if (!slides.length) {
-    // No photography yet — the illustrated still-life, tinted to the selected shade.
-    const tinted = variant.shade?.hex ? { ...art, tint: variant.shade.hex } : art;
+    // No photography yet — the illustrated still-life, tinted to the selected color.
+    const tinted = variant.color?.hex ? { ...art, tint: variant.color.hex } : art;
     return (
       <div className="relative aspect-[4/5] overflow-hidden bg-sand">
         <ProductArt art={tinted} />

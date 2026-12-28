@@ -39,7 +39,7 @@ const csp = [
   `frame-src ${TURNSTILE}`,
   "worker-src 'self'",
   "manifest-src 'self'",
-  "media-src 'self'",
+  `media-src ${list("'self'", MEDIA)}`,
   "object-src 'none'",
   "base-uri 'self'",
   `form-action 'self' ${PAYHERE}`,

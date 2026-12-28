@@ -10,10 +10,18 @@ import {
   slugField,
   text,
 } from "@/lib/admin/fields";
+import { VIDEO_KEY } from "@/lib/media/video";
 
 /** Product form (client-safe). Prices are typed in rupees and stored in cents. */
 const optionalInt = (min: number, max: number) =>
   z.preprocess((v) => (v === "" || v == null ? null : v), int(min, max).nullable());
+const price = rupees.refine((c) => c > 0, "Enter a price");
+const optionalPrice = z.preprocess((v) => (v === "" || v == null ? null : v), price.nullable());
+const hexField = z
+  .string()
+  .trim()
+  .regex(/^(#[0-9a-fA-F]{6})?$/, "Use a color like #b4545a")
+  .default("");
 const slugList = z.array(slugField).max(20).default([]);
 
 export const variantInput = z.strictObject({
@@ -23,22 +31,15 @@ export const variantInput = z.strictObject({
     .trim()
     .toUpperCase()
     .regex(/^[A-Z0-9][A-Z0-9._-]{1,39}$/, "Letters, numbers, - . _ (2–40)"),
-  barcode: text(32).default(""),
   name: text(80).default(""),
-  shadeName: text(60).default(""),
-  shadeHex: z
-    .string()
-    .trim()
-    .regex(/^(#[0-9a-fA-F]{6})?$/, "Use a colour like #b4545a")
-    .default(""),
-  shadeFamily: text(30).default(""),
+  /** Empty price, sale price, size and color are inherited from the product. */
+  price: optionalPrice.default(null),
+  sale: optionalPrice.default(null),
   size: text(30).default(""),
-  price: rupees,
-  compareAt: optionalRupees.default(null),
+  colorName: text(60).default(""),
+  colorHex: hexField,
   cost: optionalRupees.default(null),
   stock: int(0, 1_000_000),
-  lowStockThreshold: int(0, 10_000).default(3),
-  weightGrams: optionalInt(0, 100_000).default(null),
   image: mediaAsset.nullable().default(null),
   isDefault: z.boolean().default(false),
   active: z.boolean().default(true),
@@ -63,7 +64,16 @@ export const productInput = z
       .max(12)
       .default([]),
     images: z.array(mediaAsset).max(12).default([]),
-    videoUrl: text(500).default(""),
+    /** Key of an uploaded video (lib/media/video.ts). */
+    videoUrl: z
+      .string()
+      .refine((v) => v === "" || VIDEO_KEY.test(v), "Upload the video again")
+      .default(""),
+    price,
+    sale: optionalPrice.default(null),
+    size: text(30).default(""),
+    colorName: text(60).default(""),
+    colorHex: hexField,
     variants: z
       .array(variantInput)
       .min(1, "Add at least one variant")
@@ -83,6 +93,21 @@ export const productInput = z
   .refine((p) => p.variants.some((v) => v.active), {
     path: ["variants"],
     message: "Keep at least one variant on sale",
+  })
+  .superRefine((p, ctx) => {
+    const issue = (path: (string | number)[], message: string) => ctx.addIssue({ code: "custom", path, message });
+    const lower = "Must be lower than the price";
+    if (p.sale != null && p.sale >= p.price) issue(["sale"], lower);
+    if (p.colorHex && !p.colorName) issue(["colorName"], "Give the color a name");
+    const seen = new Set<string>();
+    p.variants.forEach((v, i) => {
+      if (v.sale != null && v.sale >= (v.price ?? p.price)) issue(["variants", i, "sale"], lower);
+      if (v.colorHex && !v.colorName) issue(["variants", i, "colorName"], "Give the color a name");
+      if (!v.active) return;
+      const choice = `${v.size || p.size}|${v.colorName || p.colorName}`.toLowerCase();
+      if (seen.has(choice)) issue(["variants", i, "size"], "Another variant has the same size and color");
+      seen.add(choice);
+    });
   });
 
 export type ProductInput = z.input<typeof productInput>;

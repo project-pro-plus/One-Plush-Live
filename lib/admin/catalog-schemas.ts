@@ -31,14 +31,25 @@ export const categoryInput = z.strictObject({
 });
 export type CategoryInput = z.output<typeof categoryInput>;
 
+/** Keys that describe variants. Every other attribute is a filter. */
+export const VARIANT_KEYS: readonly string[] = ["size", "color"];
+
 export const attributeInput = z.strictObject({
   key: slugField,
   name: requiredText(60, "Enter a name"),
   values: z
-    .array(z.strictObject({ value: slugField, label: requiredText(60) }))
-    .max(80)
+    .array(
+      z.strictObject({
+        value: slugField,
+        label: requiredText(60),
+        hex: z
+          .string()
+          .regex(/^#[0-9a-fA-F]{6}$/, "Use a color like #b4545a")
+          .optional(),
+      }),
+    )
+    .max(200)
     .refine((v) => new Set(v.map((x) => x.value)).size === v.length, "Each value must be different"),
-  filterable: z.boolean().default(true),
   position: int(0, 9999).default(0),
 });
 export type AttributeInput = z.output<typeof attributeInput>;

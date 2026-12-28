@@ -1,5 +1,5 @@
 import "server-only";
-import { trusted, type PipelineStage } from "mongoose";
+import { trusted } from "mongoose";
 import { variantUrl } from "@/lib/media/url";
 import { Product } from "@/models";
 
@@ -15,7 +15,7 @@ export function productMatch(f: ProductFilter): Record<string, unknown> {
   if (f.cat) m.categoryPaths = f.cat;
   if (f.q) {
     const rx = trusted({ $regex: esc(f.q.slice(0, 60)), $options: "i" });
-    m.$or = [{ title: rx }, { slug: rx }, { brandName: rx }, { "variants.sku": rx }, { "variants.barcode": rx }];
+    m.$or = [{ title: rx }, { slug: rx }, { brandName: rx }, { "variants.sku": rx }];
   }
   if (f.stock === "out") m.inStock = false;
   if (f.stock === "preorder") m.availability = "preorder";
@@ -24,30 +24,7 @@ export function productMatch(f: ProductFilter): Record<string, unknown> {
 
 export async function listProducts(f: ProductFilter, page: number, size = 50) {
   const match = productMatch(f);
-  const low: PipelineStage[] =
-    f.stock === "low"
-      ? [
-          {
-            $match: {
-              $expr: {
-                $anyElementTrue: {
-                  $map: {
-                    input: "$variants",
-                    as: "v",
-                    in: {
-                      $and: [
-                        "$$v.active",
-                        { $lte: [{ $subtract: ["$$v.stock", "$$v.reserved"] }, "$$v.lowStockThreshold"] },
-                      ],
-                    },
-                  },
-                },
-              },
-            },
-          },
-        ]
-      : [];
-  type V = { priceCents: number; stock: number; reserved: number; lowStockThreshold: number; active: boolean };
+  type V = { priceCents: number; stock: number; reserved: number; active: boolean };
   type Row = {
     _id: unknown;
     title: string;
@@ -59,7 +36,6 @@ export async function listProducts(f: ProductFilter, page: number, size = 50) {
   };
   const [out] = await Product.aggregate<{ rows: Row[]; total: { n: number }[] }>([
     { $match: match },
-    ...low,
     {
       $facet: {
         rows: [
@@ -73,7 +49,7 @@ export async function listProducts(f: ProductFilter, page: number, size = 50) {
               status: 1,
               availability: 1,
               images: { $slice: ["$images", 1] },
-              variants: { sku: 1, priceCents: 1, stock: 1, reserved: 1, lowStockThreshold: 1, active: 1 },
+              variants: { sku: 1, priceCents: 1, stock: 1, reserved: 1, active: 1 },
             },
           },
         ],
@@ -96,7 +72,6 @@ export async function listProducts(f: ProductFilter, page: number, size = 50) {
       priceVaries: new Set(prices).size > 1,
       available,
       variants: p.variants.length,
-      low: vs.some((v) => v.stock - v.reserved <= v.lowStockThreshold),
       preorder: p.availability === "preorder",
       image: img ? variantUrl(img.key, img.widths.find((w) => w >= 128) ?? img.widths.at(-1)!) : null,
     };

@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { trusted, Types, type ClientSession } from "mongoose";
 import { deriveToken, sha256 } from "@/lib/auth/crypto";
 import { deliveryCost, computeTotals, split } from "@/lib/cart/pricing";
-import { FALLBACK_WEIGHT_GRAMS, findZone, resolveLines } from "@/lib/cart/service";
+import { findZone, resolveLines } from "@/lib/cart/service";
 import { provinceOf } from "@/lib/config/geo";
 import { getCheckoutSettings } from "@/lib/config/store-settings";
 import { connectDb } from "@/lib/db/connect";
@@ -60,7 +60,7 @@ export async function createManualOrder(
   const subtotalCents = lines.reduce((n, l) => n + l.price.unitPriceCents * l.price.qty, 0);
   const discountCents = Math.min(d.discount ?? 0, subtotalCents);
   if (discountCents > 0 && !d.discountLabel) throw new FieldError({ discountLabel: "Say why there is a discount" });
-  const weight = lines.reduce((n, l) => n + (l.price.weightGrams || FALLBACK_WEIGHT_GRAMS) * l.price.qty, 0);
+  const weight = lines.reduce((n, l) => n + l.price.weightGrams * l.price.qty, 0);
   const free = settings.freeThresholdCents > 0 && subtotalCents - discountCents >= settings.freeThresholdCents;
   const rate = deliveryCost(
     {

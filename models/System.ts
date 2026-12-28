@@ -80,7 +80,7 @@ export const SecurityEvent =
 /* ───────────────────────────── Notification (admin dashboard bell) ───────────────────────────── */
 const notificationSchema = new Schema(
   {
-    type: { type: String, required: true, enum: ["new_order", "low_stock", "payment_failed", "new_review", "system"] },
+    type: { type: String, required: true, enum: ["new_order", "payment_failed", "new_review", "system"] },
     title: { type: String, required: true, maxlength: 120 },
     body: { type: String, maxlength: 400 },
     href: String,

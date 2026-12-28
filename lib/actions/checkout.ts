@@ -10,7 +10,6 @@ import { registerUser } from "@/lib/auth/service";
 import { currentCartOwner } from "@/lib/cart/session";
 import type { Quote } from "@/lib/cart/types";
 import { connectDb, isDbConfigured } from "@/lib/db/connect";
-import { notifyStaff } from "@/lib/admin/notify";
 import { sendOrderPlaced, sendStatusEmail } from "@/lib/orders/emails";
 import { refreshShelf } from "@/lib/orders/shelf";
 import { placeOrder } from "@/lib/orders/place";
@@ -55,21 +54,11 @@ export async function placeOrderAction(input: unknown): Promise<CheckoutResult> 
   const online = parsed.data.payment === "payhere";
   if (r.isNew) {
     refreshShelf(r.touched, updateTag);
-    const low = r.touched.flatMap((t) => t.low);
     after(() =>
       Promise.all([
         // An online order is confirmed (and emailed) when PayHere says it is paid.
         !online && sendOrderPlaced(r.orderId),
         ...r.expired.map((id) => sendStatusEmail(id, "cancelled", "Your payment didn’t arrive in time.")),
-        low.length &&
-          notifyStaff({
-            type: "low_stock",
-            title: "Low stock",
-            body: low.join(" · "),
-            href: "/admin/inventory?level=low",
-            roles: ["super_admin", "admin", "manager", "inventory_staff"],
-            email: true,
-          }),
       ]),
     );
   }

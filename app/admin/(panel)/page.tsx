@@ -94,7 +94,7 @@ async function Dashboard({ searchParams }: Pick<PageProps<"/admin">, "searchPara
         <Stat label="Average order" value={formatCents(d.aov)} note="Last 30 days" />
       </section>
 
-      {(d.awaiting > 0 || d.pendingReviews > 0 || d.low.length > 0) && (
+      {(d.awaiting > 0 || d.pendingReviews > 0 || d.soldOut.length > 0) && (
         <section aria-label="Needs attention" className="flex flex-wrap gap-3">
           {d.awaiting > 0 && showOrders && (
             <Link
@@ -109,16 +109,16 @@ async function Dashboard({ searchParams }: Pick<PageProps<"/admin">, "searchPara
               <strong className="tabular-nums">{d.pendingReviews}</strong> reviews to approve
             </Link>
           )}
-          {d.low.length > 0 && can(role, "inventory:edit") && (
+          {d.soldOut.length > 0 && can(role, "inventory:edit") && (
             <Link
-              href="/admin/inventory?level=low"
+              href="/admin/inventory?level=out"
               className="border border-line bg-white px-4 py-2.5 text-sm hover:border-ink"
             >
               <strong className="tabular-nums">
-                {d.low.length}
-                {d.low.length === 8 ? "+" : ""}
+                {d.soldOut.length}
+                {d.soldOut.length === 8 ? "+" : ""}
               </strong>{" "}
-              items low on stock
+              items sold out
             </Link>
           )}
         </section>
@@ -200,10 +200,10 @@ async function Dashboard({ searchParams }: Pick<PageProps<"/admin">, "searchPara
             )}
           </Panel>
         )}
-        <Panel title="Low stock">
-          {d.low.length ? (
+        <Panel title="Sold out">
+          {d.soldOut.length ? (
             <ul className="divide-y divide-line text-sm">
-              {d.low.map((l) => (
+              {d.soldOut.map((l) => (
                 <li key={l.sku} className="flex items-center justify-between gap-3 py-2.5">
                   <span className="min-w-0">
                     <Link href={`/admin/products/${l._id}`} className="hover:underline">
@@ -211,14 +211,12 @@ async function Dashboard({ searchParams }: Pick<PageProps<"/admin">, "searchPara
                     </Link>
                     <span className="block font-mono text-xs text-taupe-strong">{l.sku}</span>
                   </span>
-                  <Badge tone={l.available <= 0 ? "bad" : "warn"}>
-                    {l.available <= 0 ? "Sold out" : `${l.available} left`}
-                  </Badge>
+                  <Badge tone="bad">Sold out</Badge>
                 </li>
               ))}
             </ul>
           ) : (
-            <Empty>Everything is well stocked.</Empty>
+            <Empty>Nothing is sold out.</Empty>
           )}
         </Panel>
       </div>

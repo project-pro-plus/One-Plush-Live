@@ -27,8 +27,8 @@ type Item = {
   availability?: "ready" | "preorder" | null;
 };
 
-/** Products whose stock changed. `shelfChanged`: sold out or came back. `low`: just reached their low-stock level. */
-export type Touched = { slug: string; shelfChanged: boolean; low: string[] };
+/** Products whose stock changed. `shelfChanged`: sold out or came back. */
+export type Touched = { slug: string; shelfChanged: boolean };
 
 export async function moveStock(
   session: ClientSession,
@@ -40,7 +40,6 @@ export async function moveStock(
   if (!fromShelf.length) return [];
   const products = await Product.find({ _id: trusted({ $in: fromShelf.map((i) => i.product) }) }).session(session);
   const wasInStock = new Map(products.map((p) => [String(p._id), p.inStock]));
-  const low = new Map<string, string[]>();
   const logs: Omit<InventoryLogDoc, "createdAt">[] = [];
 
   for (const item of fromShelf) {
@@ -73,11 +72,6 @@ export async function moveStock(
       logs.push({ ...base, reason: "released", delta: item.qty, before: free, after: free + item.qty });
       v.reserved = Math.max(0, v.reserved - item.qty);
     }
-    const left = v.stock - v.reserved;
-    if ((move === "sell" || move === "reserve") && free > v.lowStockThreshold && left <= v.lowStockThreshold) {
-      const slug = products.find((p) => p._id.equals(item.product))!.slug;
-      low.set(slug, [...(low.get(slug) ?? []), `${item.sku}: ${left} left`]);
-    }
   }
 
   for (const p of products) await p.save({ session }); // also refreshes the in-stock flag used by listings
@@ -85,7 +79,6 @@ export async function moveStock(
   return products.map((p) => ({
     slug: p.slug,
     shelfChanged: wasInStock.get(String(p._id)) !== p.inStock,
-    low: low.get(p.slug) ?? [],
   }));
 }
 

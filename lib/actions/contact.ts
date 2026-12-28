@@ -13,7 +13,7 @@ export type ContactState = { status: "idle" | "error" | "success"; message: stri
 
 const TOPICS: Record<string, string> = {
   order: "An order",
-  product: "A product or shade",
+  product: "A product or color",
   "pre-order": "A pre-order",
   wholesale: "Business / wholesale",
   other: "Something else",

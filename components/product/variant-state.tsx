@@ -12,7 +12,7 @@ export function useVariant(): Ctx {
   return ctx;
 }
 
-/** The selected shade/size, shared by the gallery (variant image) and the buy box. */
+/** The selected color/size, shared by the gallery (variant image) and the buy box. */
 export function VariantProvider({
   variants,
   defaultId,

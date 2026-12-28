@@ -15,7 +15,6 @@ const badgeLabel: Record<Badge, string> = {
   offer: "On offer",
   new: "New",
   "pre-order": "Pre-Order",
-  "low-stock": "Low stock",
   "sold-out": "Sold out",
   "best-seller": "Best seller",
 };
@@ -42,7 +41,7 @@ export function ProductCard({
   const soldOut = product.badges.includes("sold-out");
   const isPreOrder = product.availability === "preorder";
   const needsChoice = product.variantCount > 1;
-  const choiceLabel = product.shades.length ? "Choose shade" : "Choose size";
+  const choiceLabel = product.colors.length ? "Choose color" : "Choose size";
   const list = layout === "list";
 
   function quickAdd() {
@@ -101,7 +100,7 @@ export function ProductCard({
               className={cn(
                 "bg-ivory/90 px-2 py-1 text-[0.625rem] font-semibold tracking-[0.12em] uppercase backdrop-blur-sm",
                 b === "pre-order" && "text-preorder",
-                (b === "low-stock" || b === "sold-out") && "text-danger",
+                b === "sold-out" && "text-danger",
                 b === "offer" && "text-brand-accent-text",
                 b === "new" && "text-ink",
               )}
@@ -170,9 +169,9 @@ export function ProductCard({
             </s>
           )}
         </div>
-        {product.shades.length > 0 && (
-          <ul className="flex items-center gap-1.5 pt-2" aria-label={`${product.shades.length} shades available`}>
-            {product.shades.slice(0, 6).map((s) => (
+        {product.colors.length > 0 && (
+          <ul className="flex items-center gap-1.5 pt-2" aria-label={`${product.colors.length} colors available`}>
+            {product.colors.slice(0, 6).map((s) => (
               <li
                 key={s.hex}
                 title={s.name}
@@ -180,8 +179,8 @@ export function ProductCard({
                 style={{ background: s.hex }}
               />
             ))}
-            {product.shades.length > 6 && (
-              <li className="text-[0.6875rem] text-taupe-strong">+{product.shades.length - 6}</li>
+            {product.colors.length > 6 && (
+              <li className="text-[0.6875rem] text-taupe-strong">+{product.colors.length - 6}</li>
             )}
           </ul>
         )}

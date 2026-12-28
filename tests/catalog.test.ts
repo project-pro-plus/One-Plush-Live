@@ -90,11 +90,11 @@ describe("menu links", () => {
 });
 
 describe("illustrations", () => {
-  it("are stable per product and follow the category and shade", () => {
+  it("are stable per product and follow the category and color", () => {
     const spec = { slug: "x", categoryPath: "makeup/lips" };
     expect(artFor(spec)).toEqual(artFor(spec));
     expect(artFor(spec).shape).toBe("lipstick");
-    expect(artFor({ ...spec, shadeHex: "#aa3344" }).tint).toBe("#aa3344");
+    expect(artFor({ ...spec, colorHex: "#aa3344" }).tint).toBe("#aa3344");
   });
 });
 

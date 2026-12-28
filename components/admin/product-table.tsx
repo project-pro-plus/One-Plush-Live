@@ -17,7 +17,6 @@ export type ProductRow = {
   priceVaries: boolean;
   available: number;
   variants: number;
-  low: boolean;
   preorder: boolean;
   image: string | null;
 };
@@ -146,8 +145,6 @@ export function ProductTable({ rows }: { rows: ProductRow[] }) {
                 <Badge tone="warn">Pre-order</Badge>
               ) : r.available <= 0 ? (
                 <Badge tone="bad">Sold out</Badge>
-              ) : r.low ? (
-                <Badge tone="warn">{r.available} · low</Badge>
               ) : (
                 r.available
               )}
@@ -170,8 +167,8 @@ export function ImportCsv() {
       <p className="mt-3 text-taupe-strong">
         One row per variant. Columns:{" "}
         <code>
-          slug, title, brand_slug, category_path, status, sku, variant_name, shade_name, shade_hex, size, price,
-          compare_at, cost, stock, weight_g, availability
+          slug, title, brand_slug, category_path, status, sku, variant_name, color_name, color_hex, size, price,
+          compare_at, cost, stock, availability
         </code>
         . Existing products are matched by <code>slug</code> and their variants by <code>sku</code>; new products are
         created as drafts. Tip: export first, edit, then import.

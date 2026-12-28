@@ -11,7 +11,6 @@ export const metadata = { title: "Notifications" };
 
 const LABEL = {
   new_order: "Order",
-  low_stock: "Stock",
   payment_failed: "Payment",
   new_review: "Review",
   system: "Notice",
@@ -36,7 +35,7 @@ async function Content() {
     <>
       <PageHeader
         title="Notifications"
-        description="The last 100. New orders, low stock, failed payments, reviews and messages."
+        description="The last 100. New orders, failed payments, reviews and messages."
         actions={<MarkAllRead />}
       />
       {list.length ? (
@@ -46,7 +45,7 @@ async function Content() {
             const body = (
               <>
                 <div className="flex flex-wrap items-center gap-2">
-                  <Badge tone={n.type === "payment_failed" || n.type === "low_stock" ? "warn" : "neutral"}>
+                  <Badge tone={n.type === "payment_failed" ? "warn" : "neutral"}>
                     {LABEL[n.type]}
                   </Badge>
                   <span className={unread ? "font-medium" : ""}>{n.title}</span>

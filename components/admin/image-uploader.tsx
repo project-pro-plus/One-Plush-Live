@@ -15,6 +15,7 @@ import {
 import { cn } from "cn";
 import { MediaImage } from "@/components/media/media-image";
 import { ACCEPTED_TYPES, checkUpload, UPLOAD_SLOTS, type SlotId, type UploadCheck } from "@/lib/media/slots";
+import { postJson, putWithProgress } from "@/lib/media/client-upload";
 import type { MediaAsset } from "@/lib/media/url";
 
 type Pending = {
@@ -365,28 +366,4 @@ function IconBtn({
       {children}
     </button>
   );
-}
-
-async function postJson<T>(url: string, body: unknown): Promise<T> {
-  const res = await fetch(url, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
-  const data = (await res.json().catch(() => ({}))) as { error?: string };
-  if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
-  return data as T;
-}
-
-function putWithProgress(url: string, file: File, headers: Record<string, string>, onProgress: (p: number) => void) {
-  return new Promise<void>((resolve, reject) => {
-    const xhr = new XMLHttpRequest();
-    xhr.open("PUT", url);
-    Object.entries(headers).forEach(([k, v]) => xhr.setRequestHeader(k, v));
-    xhr.upload.onprogress = (e) => e.lengthComputable && onProgress(e.loaded / e.total);
-    xhr.onload = () =>
-      xhr.status >= 200 && xhr.status < 300 ? resolve() : reject(new Error(`Upload failed (${xhr.status})`));
-    xhr.onerror = () => reject(new Error("Network error during upload"));
-    xhr.send(file);
-  });
 }

@@ -19,7 +19,8 @@ import { ImageUploader } from "@/components/admin/image-uploader";
 import { RichText } from "@/components/admin/rich-text";
 import { SeoFields } from "@/components/admin/seo-fields";
 import { Panel } from "@/components/admin/ui";
-import { control } from "@/components/admin/ui-classes";
+import { ColorField, SizeField, type ColorOption, type SizeOption } from "@/components/admin/variant-fields";
+import { VideoField } from "@/components/admin/video-field";
 import { deleteProductAction, duplicateProductAction, saveProductAction } from "@/lib/actions/admin/products";
 import { slugify } from "@/lib/admin/fields";
 import { emptyVariant, type AttrKey, type ProductForm, type VariantForm } from "@/components/admin/product-form-model";
@@ -37,6 +38,8 @@ export function ProductEditor({
   brands,
   categories,
   attributes,
+  sizes,
+  colors,
   preOrderDefault,
 }: {
   id: string | null;
@@ -44,6 +47,9 @@ export function ProductEditor({
   brands: { id: string; name: string }[];
   categories: { id: string; label: string }[];
   attributes: Record<string, { value: string; label: string }[]>;
+  /** Choices from the variant attributes. */
+  sizes: SizeOption[];
+  colors: ColorOption[];
   preOrderDefault: number;
 }) {
   const router = useRouter();
@@ -181,13 +187,35 @@ export function ProductEditor({
 
           <Panel title="Photos">
             <ImageUploader slot="product" value={v.images} onChange={(x) => set("images", x)} maxFiles={12} />
-            <Input
-              className="mt-4"
-              label="Video (optional)"
-              hint="An .mp4 or .webm on media.oneplush.lk"
-              value={v.videoUrl}
-              onChange={(e) => set("videoUrl", e.target.value)}
-            />
+            <VideoField value={v.videoUrl} error={f("videoUrl")} onChange={(x) => set("videoUrl", x)} />
+          </Panel>
+
+          <Panel title="Price, size & color" description="Every variant uses these unless you fill in its own below.">
+            <div className="grid gap-3 sm:grid-cols-5">
+              <Input
+                label="Price (Rs.)"
+                inputMode="decimal"
+                value={v.price}
+                error={f("price")}
+                onChange={(e) => set("price", e.target.value)}
+              />
+              <Input
+                label="Sale price (Rs.)"
+                placeholder="No sale"
+                inputMode="decimal"
+                value={v.sale}
+                error={f("sale")}
+                onChange={(e) => set("sale", e.target.value)}
+              />
+              <SizeField options={sizes} value={v.size} error={f("size")} onChange={(x) => set("size", x)} />
+              <ColorField
+                options={colors}
+                name={v.colorName}
+                hex={v.colorHex}
+                error={f("colorName") ?? f("colorHex")}
+                onChange={(c) => setV((p) => ({ ...p, ...c }))}
+              />
+            </div>
           </Panel>
 
           <Panel
@@ -198,6 +226,10 @@ export function ProductEditor({
               </Btn>
             }
           >
+            <p className="mb-4 text-sm text-taupe-strong">
+              Empty price, sale price, size and color follow the product (shown in grey). A variant with its own price
+              is only on sale if you give it its own sale price.
+            </p>
             {f("variants") && <p className="mb-3 text-sm text-danger">{f("variants")}</p>}
             <div className="space-y-4">
               {v.variants.map((x, i) => {
@@ -205,7 +237,10 @@ export function ProductEditor({
                 return (
                   <fieldset key={x.id ?? `new-${i}`} className="border border-line p-4">
                     <legend className="flex items-center gap-2 px-1 text-sm font-medium">
-                      {x.name || [x.shadeName, x.size].filter(Boolean).join(" · ") || x.sku || `Variant ${i + 1}`}
+                      {x.name ||
+                        [x.colorName || v.colorName, x.size || v.size].filter(Boolean).join(" · ") ||
+                        x.sku ||
+                        `Variant ${i + 1}`}
                       {x.reserved > 0 && (
                         <span className="text-xs font-normal text-preorder">{x.reserved} held by unpaid orders</span>
                       )}
@@ -218,66 +253,35 @@ export function ProductEditor({
                         onChange={(ev) => setVariant(i, { sku: ev.target.value.toUpperCase() })}
                       />
                       <Input
-                        label="Barcode"
-                        value={x.barcode}
-                        onChange={(ev) => setVariant(i, { barcode: ev.target.value })}
-                      />
-                      <Input
                         label="Price (Rs.)"
                         inputMode="decimal"
+                        placeholder={v.price}
                         value={x.price}
                         error={e("price")}
                         onChange={(ev) => setVariant(i, { price: ev.target.value })}
                       />
                       <Input
-                        label="Was (Rs.)"
-                        hint="Shows a sale price"
+                        label="Sale price (Rs.)"
                         inputMode="decimal"
-                        value={x.compareAt}
-                        error={e("compareAt")}
-                        onChange={(ev) => setVariant(i, { compareAt: ev.target.value })}
+                        placeholder={x.price ? "No sale" : v.sale || "No sale"}
+                        value={x.sale}
+                        error={e("sale")}
+                        onChange={(ev) => setVariant(i, { sale: ev.target.value })}
                       />
-                      <Input
-                        label="Shade"
-                        value={x.shadeName}
-                        onChange={(ev) => setVariant(i, { shadeName: ev.target.value })}
-                      />
-                      <div>
-                        <label
-                          className="mb-1.5 block text-[0.66rem] font-medium tracking-[0.12em] uppercase"
-                          htmlFor={`hex-${i}`}
-                        >
-                          Shade colour
-                        </label>
-                        <div className="flex gap-2">
-                          <input
-                            aria-label="Pick shade colour"
-                            type="color"
-                            value={x.shadeHex || "#c9a96e"}
-                            onChange={(ev) => setVariant(i, { shadeHex: ev.target.value })}
-                            className="h-10 w-11 shrink-0 border border-line bg-white"
-                          />
-                          <input
-                            id={`hex-${i}`}
-                            className={control}
-                            placeholder="#b4545a"
-                            value={x.shadeHex}
-                            aria-invalid={!!e("shadeHex") || undefined}
-                            onChange={(ev) => setVariant(i, { shadeHex: ev.target.value })}
-                          />
-                        </div>
-                      </div>
-                      <Input
-                        label="Shade family"
-                        placeholder="Pink, Nude…"
-                        value={x.shadeFamily}
-                        onChange={(ev) => setVariant(i, { shadeFamily: ev.target.value })}
-                      />
-                      <Input
-                        label="Size"
-                        placeholder="50 ml"
+                      <SizeField
+                        options={sizes}
+                        placeholder={v.size || "None"}
                         value={x.size}
-                        onChange={(ev) => setVariant(i, { size: ev.target.value })}
+                        error={e("size")}
+                        onChange={(size) => setVariant(i, { size })}
+                      />
+                      <ColorField
+                        options={colors}
+                        inherited={{ name: v.colorName, hex: v.colorHex }}
+                        name={x.colorName}
+                        hex={x.colorHex}
+                        error={e("colorName") ?? e("colorHex")}
+                        onChange={(c) => setVariant(i, c)}
                       />
                       <Input
                         label="In stock"
@@ -289,20 +293,6 @@ export function ProductEditor({
                         onChange={(ev) => setVariant(i, { stock: ev.target.value })}
                       />
                       <Input
-                        label="Low-stock alert at"
-                        type="number"
-                        min={0}
-                        value={x.lowStockThreshold}
-                        onChange={(ev) => setVariant(i, { lowStockThreshold: ev.target.value })}
-                      />
-                      <Input
-                        label="Weight (g)"
-                        type="number"
-                        min={0}
-                        value={x.weightGrams}
-                        onChange={(ev) => setVariant(i, { weightGrams: ev.target.value })}
-                      />
-                      <Input
                         label="Cost (Rs.)"
                         hint="Private: for profit reports"
                         inputMode="decimal"
@@ -312,7 +302,7 @@ export function ProductEditor({
                       <Input
                         className="sm:col-span-2"
                         label="Variant name (optional)"
-                        placeholder="Berry · 20 g"
+                        placeholder={[x.colorName || v.colorName, x.size || v.size].filter(Boolean).join(" · ")}
                         value={x.name}
                         onChange={(ev) => setVariant(i, { name: ev.target.value })}
                       />
@@ -321,7 +311,7 @@ export function ProductEditor({
                       <summary className="cursor-pointer text-xs text-taupe-strong">Variant photo (optional)</summary>
                       <div className="mt-3">
                         <ImageField
-                          label="Photo for this shade or size"
+                          label="Photo for this color or size"
                           slot="product"
                           value={x.image}
                           onChange={(img) => setVariant(i, { image: img })}
@@ -330,7 +320,7 @@ export function ProductEditor({
                     </details>
                     <div className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-2">
                       <Check
-                        label="On sale"
+                        label="Available to buy"
                         checked={x.active}
                         onChange={(ev) => setVariant(i, { active: ev.target.checked })}
                       />

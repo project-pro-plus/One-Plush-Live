@@ -79,7 +79,7 @@ export const BRANDS = [
 export type SeedVariant = {
   sku: string;
   size?: string;
-  shade?: { name: string; hex: string; family?: string };
+  color?: { name: string; hex: string };
   price: number;
   compareAt?: number;
   stock: number;
@@ -224,10 +224,10 @@ export const PRODUCTS: SeedProduct[] = [
     flags: { bestSeller: true, featured: true },
     attributes: { finish: ["dewy"], preferences: ["vegan", "cruelty-free"] },
     variants: [
-      v("RB-SPB-JOY", 9900, 12, { shade: { name: "Joy", hex: "#d4646a", family: "Pink" } }),
-      v("RB-SPB-HOP", 9900, 8, { shade: { name: "Hope", hex: "#c77b6b", family: "Nude" } }),
-      v("RB-SPB-GRA", 9900, 0, { shade: { name: "Grace", hex: "#a8474f", family: "Berry" } }),
-      v("RB-SPB-BLI", 9900, 6, { shade: { name: "Bliss", hex: "#e0857a", family: "Coral" } }),
+      v("RB-SPB-JOY", 9900, 12, { color: { name: "Joy", hex: "#d4646a" } }),
+      v("RB-SPB-HOP", 9900, 8, { color: { name: "Hope", hex: "#c77b6b" } }),
+      v("RB-SPB-GRA", 9900, 0, { color: { name: "Grace", hex: "#a8474f" } }),
+      v("RB-SPB-BLI", 9900, 6, { color: { name: "Bliss", hex: "#e0857a" } }),
     ],
   },
   {
@@ -239,9 +239,9 @@ export const PRODUCTS: SeedProduct[] = [
     flags: { bestSeller: true, featured: true },
     attributes: { finish: ["matte"] },
     variants: [
-      v("CT-MRL-PT", 12900, 15, { shade: { name: "Pillow Talk", hex: "#b77a72", family: "Nude" } }),
-      v("CT-MRL-PTM", 12900, 9, { shade: { name: "Pillow Talk Medium", hex: "#a1605a", family: "Nude" } }),
-      v("CT-MRL-WIP", 12900, 4, { shade: { name: "Walk of No Shame", hex: "#8e3a3c", family: "Red" } }),
+      v("CT-MRL-PT", 12900, 15, { color: { name: "Pillow Talk", hex: "#b77a72" } }),
+      v("CT-MRL-PTM", 12900, 9, { color: { name: "Pillow Talk Medium", hex: "#a1605a" } }),
+      v("CT-MRL-WIP", 12900, 4, { color: { name: "Walk of No Shame", hex: "#8e3a3c" } }),
     ],
   },
   {
@@ -261,9 +261,9 @@ export const PRODUCTS: SeedProduct[] = [
     short: "A complexion booster for a soft-focus, lit-from-within glow.",
     attributes: { finish: ["radiant"] },
     variants: [
-      v("CT-HFF-2", 17900, 6, { shade: { name: "2 Light", hex: "#e6c3a5", family: "Light" } }),
-      v("CT-HFF-4", 17900, 8, { shade: { name: "4 Medium", hex: "#c99a74", family: "Medium" } }),
-      v("CT-HFF-6", 17900, 3, { shade: { name: "6 Deep", hex: "#8f5f43", family: "Deep" } }),
+      v("CT-HFF-2", 17900, 6, { color: { name: "2 Light", hex: "#e6c3a5" } }),
+      v("CT-HFF-4", 17900, 8, { color: { name: "4 Medium", hex: "#c99a74" } }),
+      v("CT-HFF-6", 17900, 3, { color: { name: "6 Deep", hex: "#8f5f43" } }),
     ],
   },
   {
@@ -275,9 +275,9 @@ export const PRODUCTS: SeedProduct[] = [
     flags: { bestSeller: true },
     attributes: { finish: ["gloss"], preferences: ["cruelty-free"] },
     variants: [
-      v("FB-GB-FU", 7900, 20, { shade: { name: "Fenty Glow", hex: "#c98d7c", family: "Nude" } }),
-      v("FB-GB-FS", 7900, 10, { shade: { name: "Fu$$y", hex: "#d07a8b", family: "Pink" } }),
-      v("FB-GB-HOT", 7900, 5, { shade: { name: "Hot Chocolit", hex: "#7c4a3c", family: "Brown" } }),
+      v("FB-GB-FU", 7900, 20, { color: { name: "Fenty Glow", hex: "#c98d7c" } }),
+      v("FB-GB-FS", 7900, 10, { color: { name: "Fu$$y", hex: "#d07a8b" } }),
+      v("FB-GB-HOT", 7900, 5, { color: { name: "Hot Chocolit", hex: "#7c4a3c" } }),
     ],
   },
   {
@@ -289,9 +289,9 @@ export const PRODUCTS: SeedProduct[] = [
     availability: "preorder",
     attributes: { finish: ["matte"], skinTypes: ["oily", "combination"] },
     variants: [
-      v("FB-PF-150", 13500, 0, { shade: { name: "150", hex: "#e2bd9b", family: "Light" } }),
-      v("FB-PF-290", 13500, 0, { shade: { name: "290", hex: "#c08a63", family: "Medium" } }),
-      v("FB-PF-420", 13500, 0, { shade: { name: "420", hex: "#7d5039", family: "Deep" } }),
+      v("FB-PF-150", 13500, 0, { color: { name: "150", hex: "#e2bd9b" } }),
+      v("FB-PF-290", 13500, 0, { color: { name: "290", hex: "#c08a63" } }),
+      v("FB-PF-420", 13500, 0, { color: { name: "420", hex: "#7d5039" } }),
     ],
   },
   {
@@ -301,9 +301,9 @@ export const PRODUCTS: SeedProduct[] = [
     category: "makeup/face",
     short: "A silky, finely-milled powder to bake, set and blur.",
     variants: [
-      v("HB-EB-PC", 12500, 9, { shade: { name: "Pound Cake", hex: "#e7d2bb", family: "Light" } }),
-      v("HB-EB-CC", 12500, 7, { shade: { name: "Cherry Blossom", hex: "#efd8d4", family: "Light" } }),
-      v("HB-EB-BC", 12500, 4, { shade: { name: "Banana Bread", hex: "#d9b98c", family: "Medium" } }),
+      v("HB-EB-PC", 12500, 9, { color: { name: "Pound Cake", hex: "#e7d2bb" } }),
+      v("HB-EB-CC", 12500, 7, { color: { name: "Cherry Blossom", hex: "#efd8d4" } }),
+      v("HB-EB-BC", 12500, 4, { color: { name: "Banana Bread", hex: "#d9b98c" } }),
     ],
   },
   {
@@ -312,7 +312,7 @@ export const PRODUCTS: SeedProduct[] = [
     brand: "huda-beauty",
     category: "makeup/eyes",
     short: "Two formulas in one for lengthened, volumised lashes.",
-    variants: [v("HB-LL-BLK", 8900, 13, { shade: { name: "Very Black", hex: "#141414", family: "Black" } })],
+    variants: [v("HB-LL-BLK", 8900, 13, { color: { name: "Very Black", hex: "#141414" } })],
   },
   {
     slug: "rare-beauty-perfect-strokes-mascara",
@@ -321,7 +321,7 @@ export const PRODUCTS: SeedProduct[] = [
     category: "makeup/eyes",
     short: "A lightweight mascara that lifts, curls and adds volume.",
     flags: { newArrival: true },
-    variants: [v("RB-PSM-BLK", 7900, 10, { shade: { name: "Black", hex: "#111111", family: "Black" } })],
+    variants: [v("RB-PSM-BLK", 7900, 10, { color: { name: "Black", hex: "#111111" } })],
   },
   {
     slug: "charlotte-tilbury-powder-sculpt-brush",

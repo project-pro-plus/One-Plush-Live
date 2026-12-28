@@ -59,7 +59,7 @@ async function ProductsPageContent({ searchParams }: PageProps<"/admin/products"
       <ImportCsv />
       <FilterBar>
         <FilterField label="Search">
-          <input name="q" defaultValue={f.q} placeholder="Name, SKU or barcode" className={control} />
+          <input name="q" defaultValue={f.q} placeholder="Name or SKU" className={control} />
         </FilterField>
         <FilterField label="Status">
           <select name="status" defaultValue={f.status} className={control}>
@@ -92,7 +92,6 @@ async function ProductsPageContent({ searchParams }: PageProps<"/admin/products"
         <FilterField label="Stock">
           <select name="stock" defaultValue={f.stock} className={control}>
             <option value="">Any</option>
-            <option value="low">Low</option>
             <option value="out">Sold out</option>
             <option value="preorder">Pre-order</option>
           </select>

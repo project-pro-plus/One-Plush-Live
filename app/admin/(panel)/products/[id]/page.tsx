@@ -7,6 +7,7 @@ import { PageHeader } from "@/components/admin/ui";
 import { categoryOptions } from "@/lib/admin/catalog";
 import { idParam, img, openPage, seoValue } from "@/lib/admin/load";
 import { getSiteSettings } from "@/lib/config/site";
+import { baseFrom, ownPrice, sameColor, toTyped, variantLabel, type VariantBase } from "@/lib/catalog/variant-base";
 import type { MediaAsset } from "@/lib/media/url";
 import { Attribute, Brand, Product } from "@/models";
 
@@ -32,6 +33,10 @@ async function ProductPageContent({ params }: PageProps<"/admin/products/[id]">)
     categoryOptions(),
     Attribute.find().lean(),
   ]);
+  // A product saved before it had a price of its own takes it from its variants.
+  const base: VariantBase | null = p && (p.base?.priceCents != null ? (p.base as VariantBase) : baseFrom(p.variants));
+  const usual = base ? toTyped(base) : { price: 0, sale: null };
+  const choices = (key: string) => attrs.find((a) => a.key === key)?.values ?? [];
   const initial: ProductForm = {
     title: p?.title ?? "",
     slug: p?.slug ?? "",
@@ -57,27 +62,32 @@ async function ProductPageContent({ params }: PageProps<"/admin/products/[id]">)
     benefits: (p?.benefits ?? []).join("\n"),
     images: (p?.images ?? []).map(img).filter((x): x is MediaAsset => !!x),
     videoUrl: p?.videoUrl ?? "",
+    price: p ? rs(usual.price) : "",
+    sale: rs(usual.sale),
+    size: base?.size ?? "",
+    colorName: base?.color?.name ?? "",
+    colorHex: base?.color?.hex ?? "",
     variants: p
-      ? p.variants.map((v) => ({
-          id: String((v as unknown as { _id: unknown })._id),
-          sku: v.sku,
-          barcode: v.barcode ?? "",
-          name: v.name ?? "",
-          shadeName: v.shade?.name ?? "",
-          shadeHex: v.shade?.hex ?? "",
-          shadeFamily: v.shade?.family ?? "",
-          size: v.size ?? "",
-          price: rs(v.priceCents),
-          compareAt: rs(v.compareAtCents),
-          cost: rs(v.costCents),
-          stock: String(v.stock),
-          lowStockThreshold: String(v.lowStockThreshold),
-          weightGrams: v.weightGrams == null ? "" : String(v.weightGrams),
-          image: img(v.image),
-          isDefault: v.isDefault,
-          active: v.active,
-          reserved: v.reserved,
-        }))
+      ? p.variants.map((v) => {
+          const own = ownPrice(usual, toTyped(v));
+          return {
+            id: String((v as unknown as { _id: unknown })._id),
+            sku: v.sku,
+            // A name that only repeats the color or size is left empty, so it follows them when they change.
+            name: [variantLabel({ ...v, name: null }), v.color?.name, v.size].includes(v.name) ? "" : (v.name ?? ""),
+            price: rs(own.price),
+            sale: rs(own.sale),
+            size: v.size && v.size !== base?.size ? v.size : "",
+            colorName: sameColor(v.color, base?.color) ? "" : (v.color?.name ?? ""),
+            colorHex: sameColor(v.color, base?.color) ? "" : (v.color?.hex ?? ""),
+            cost: rs(v.costCents),
+            stock: String(v.stock),
+            image: img(v.image),
+            isDefault: v.isDefault,
+            active: v.active,
+            reserved: v.reserved,
+          };
+        })
       : [{ ...emptyVariant(), isDefault: true }],
     availability: p?.availability ?? "ready",
     preOrderEtaDays: p?.preOrderEtaDays ? String(p.preOrderEtaDays) : "",
@@ -102,6 +112,8 @@ async function ProductPageContent({ params }: PageProps<"/admin/products/[id]">)
         attributes={Object.fromEntries(
           attrs.map((a) => [a.key, a.values.map((x) => ({ value: x.value, label: x.label }))]),
         )}
+        sizes={choices("size").map((x) => x.label)}
+        colors={choices("color").map((x) => ({ name: x.label, hex: x.hex ?? "" }))}
         preOrderDefault={getSiteSettings().preOrderEtaWorkingDays}
       />
     </>

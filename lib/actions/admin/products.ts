@@ -9,6 +9,7 @@ import { cleanHtml } from "@/lib/admin/html";
 import { bulkInput, productInput } from "@/lib/admin/product-schema";
 import type { AdminResult } from "@/lib/admin/types";
 import { TAGS } from "@/lib/catalog/tags";
+import { baseFrom, inheritPrice, toStored, type StoredPrice, type VariantBase } from "@/lib/catalog/variant-base";
 import { connectDb } from "@/lib/db/connect";
 import { sendPriceDropAlerts, sendRestockAlerts } from "@/lib/alerts/restock";
 import { HttpError } from "@/lib/security/http";
@@ -73,11 +74,14 @@ export async function saveProductAction(id: string | null, input: unknown): Prom
             `${v.sku} is held by an unpaid order and can’t be removed yet. Switch it off instead.`,
           );
 
+      const usual = { price: d.price, sale: d.sale };
+      const baseColor = d.colorName ? { name: d.colorName, hex: d.colorHex || undefined } : undefined;
       const variants = d.variants.map((v, i) => {
+        const money = toStored(inheritPrice(usual, v));
         const prev = v.id ? old.get(v.id) : undefined;
         if (v.id && !prev) throw new HttpError(409, "This product was changed in another tab. Please reload.");
         const stock = v.stock;
-        if (prev && v.price < prev.priceCents) cheaper = true;
+        if (prev && money.priceCents < prev.priceCents) cheaper = true;
         const was = prev?.stock ?? 0;
         if (stock !== was) {
           logs.push({
@@ -95,20 +99,13 @@ export async function saveProductAction(id: string | null, input: unknown): Prom
         return {
           _id: prev?._id ?? new Types.ObjectId(),
           sku: v.sku,
-          barcode: v.barcode || undefined,
           name: v.name || undefined,
-          shade:
-            v.shadeName || v.shadeHex
-              ? { name: v.shadeName || undefined, hex: v.shadeHex || undefined, family: v.shadeFamily || undefined }
-              : undefined,
-          size: v.size || undefined,
-          priceCents: v.price,
-          compareAtCents: v.compareAt != null && v.compareAt > v.price ? v.compareAt : undefined,
+          color: v.colorName ? { name: v.colorName, hex: v.colorHex || undefined } : baseColor,
+          size: v.size || d.size || undefined,
+          ...money,
           costCents: v.cost ?? undefined,
           stock,
           reserved: prev?.reserved ?? 0,
-          lowStockThreshold: v.lowStockThreshold,
-          weightGrams: v.weightGrams ?? undefined,
           image: toImageRef(v.image),
           isDefault: v.isDefault,
           active: v.active,
@@ -142,6 +139,7 @@ export async function saveProductAction(id: string | null, input: unknown): Prom
         benefits: d.benefits,
         images: d.images.map(toImageRef),
         videoUrl: d.videoUrl || undefined,
+        base: { ...toStored(usual), size: d.size || undefined, color: baseColor },
         variants,
         availability: d.availability,
         preOrderEtaDays: d.availability === "preorder" ? (d.preOrderEtaDays ?? undefined) : undefined,
@@ -240,7 +238,9 @@ export async function bulkProductsAction(input: unknown): Promise<AdminResult> {
     for (const p of products) {
       if (op.kind === "status") p.status = op.status;
       if (op.kind === "flag") p.set(`flags.${op.flag}`, op.on);
-      for (const v of p.variants as unknown as Variant[]) {
+      // The product's own price moves with its variants, so they keep inheriting it.
+      const priced = p.variants as unknown as StoredPrice[];
+      for (const v of p.base?.priceCents != null ? [...priced, p.base as StoredPrice] : priced) {
         if (op.kind === "price")
           v.priceCents = Math.max(100, Math.round((v.priceCents * (1 + op.percent / 100)) / 100) * 100);
         if (op.kind === "compareAt") v.compareAtCents = op.mode === "clear" ? undefined : v.priceCents;
@@ -258,8 +258,8 @@ export async function bulkProductsAction(input: unknown): Promise<AdminResult> {
 /**
  * CSV import. One row per variant. Rows for a product that exists update its variants by SKU
  * (adding new ones); a product that doesn't exist yet is created as a draft.
- * Columns: slug, title, brand_slug, category_path, status, sku, variant_name, shade_name,
- * shade_hex, size, price, compare_at, cost, stock, weight_g, availability
+ * Columns: slug, title, brand_slug, category_path, status, sku, variant_name, color_name,
+ * color_hex, size, price, compare_at, cost, stock, availability
  */
 export async function importProductsAction(
   csv: string,
@@ -331,15 +331,14 @@ export async function importProductsAction(
             val !== undefined && val !== "" && ((v as Record<string, unknown>)[k] = val);
           set("name", r.variant_name);
           set("size", r.size);
-          if (r.shade_name || r.shade_hex)
-            set("shade", {
-              name: r.shade_name || undefined,
-              hex: /^#[0-9a-f]{6}$/i.test(r.shade_hex ?? "") ? r.shade_hex : undefined,
-            });
+          // Files exported before the change call the color a shade.
+          const colorName = r.color_name || r.shade_name;
+          const colorHex = r.color_hex || r.shade_hex;
+          if (colorName)
+            set("color", { name: colorName, hex: /^#[0-9a-f]{6}$/i.test(colorHex ?? "") ? colorHex : undefined });
           set("priceCents", money(r.price));
           if ("compare_at" in r) v.compareAtCents = money(r.compare_at) ?? undefined;
           set("costCents", money(r.cost));
-          set("weightGrams", whole(r.weight_g));
           const stock = whole(r.stock);
           if (stock !== undefined && stock !== v.stock) {
             logs.push({
@@ -362,6 +361,7 @@ export async function importProductsAction(
           errors.push(`${slug}: no usable rows`);
           continue;
         }
+        p.set("base", baseFrom(p.variants as unknown as VariantBase[]));
         await p.save();
         if (logs.length) await InventoryLog.create(logs);
         touched.push(slug);
