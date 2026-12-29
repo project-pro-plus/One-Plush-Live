@@ -20,23 +20,26 @@ export type NavItem = {
   highlight?: boolean;
 };
 
+const azBrands = [...brands].sort((a, b) => a.name.localeCompare(b.name, "en"));
+
 const featuredBrands: NavColumn = {
   title: "Featured brands",
   links: brands.slice(0, 6).map((b) => ({ label: b.name, href: `/brands/${b.slug}` })),
 };
 
 export const mainNav: NavItem[] = [
+  { label: "Shop", href: "/shop" },
   {
     label: "Brands",
     href: "/brands",
     columns: [
       {
         title: "Brands A–Z",
-        links: brands.slice(0, 5).map((b) => ({ label: b.name, href: `/brands/${b.slug}` })),
+        links: azBrands.slice(0, 8).map((b) => ({ label: b.name, href: `/brands/${b.slug}` })),
       },
       {
         title: "\u00a0",
-        links: [...brands.slice(5).map((b) => ({ label: b.name, href: `/brands/${b.slug}` }))],
+        links: azBrands.slice(8).map((b) => ({ label: b.name, href: `/brands/${b.slug}` })),
       },
       {
         title: "Discover",
@@ -49,7 +52,7 @@ export const mainNav: NavItem[] = [
       },
     ],
     promo: {
-      eyebrow: "Ten houses",
+      eyebrow: "Beauty houses",
       title: "One address for the world’s most-loved beauty",
       href: "/brands",
       cta: "Explore brands",
@@ -204,6 +207,7 @@ export const footerNav: FooterColumn[] = [
     key: "shop",
     title: "Shop",
     links: [
+      { label: "Shop all", href: "/shop" },
       { label: "Skincare", href: "/c/skincare" },
       { label: "Makeup", href: "/c/makeup" },
       { label: "Fragrance", href: "/c/fragrance" },

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Star } from "lucide-react";
+import { cn } from "cn";
 import { Btn, Notice, useAdminAction } from "@/components/admin/form";
 import { Badge, Table, td } from "@/components/admin/ui";
 import { control } from "@/components/admin/ui-classes";
@@ -37,7 +38,7 @@ function Reply({ row }: { row: ReviewRow }) {
   return (
     <div className="mt-2 space-y-2">
       <textarea
-        className={`${control} h-auto py-2`}
+        className={cn(control, "h-auto py-2")}
         rows={3}
         maxLength={2000}
         value={body}

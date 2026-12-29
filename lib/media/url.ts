@@ -59,3 +59,6 @@ export function mediaLoader({ src, width }: ImageLoaderProps): string {
   const pick = available.find((w) => w >= width) ?? max;
   return `${base}/w${pick}.webp`;
 }
+
+/** A saved video: the key of an uploaded one, or (older entries) a full link. */
+export const videoSrc = (value: string) => (value.startsWith("https://") ? value : `${MEDIA_BASE}/${value}`);

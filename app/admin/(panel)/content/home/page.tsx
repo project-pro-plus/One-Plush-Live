@@ -29,7 +29,7 @@ async function HomeContentPageContent() {
   ];
   return (
     <>
-      <PageHeader title="Home page" description="Hero slides and promo banners are edited under Banners & pop-ups." />
+      <PageHeader title="Home page" description="The hero and promo banners are edited under Banners & pop-ups." />
       <HomeForm initial={{ sections, tagline: s?.branding?.tagline || getSiteSettings().tagline }} />
     </>
   );

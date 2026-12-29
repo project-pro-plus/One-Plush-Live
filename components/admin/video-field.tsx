@@ -4,10 +4,10 @@ import { useId, useState } from "react";
 import { Loader2, Trash2, Video } from "lucide-react";
 import { Btn } from "@/components/admin/form";
 import { postJson, putWithProgress } from "@/lib/media/client-upload";
-import { MEDIA_BASE } from "@/lib/media/url";
+import { videoSrc } from "@/lib/media/url";
 import { MAX_VIDEO_BYTES, VIDEO_TOO_LARGE, VIDEO_TYPES } from "@/lib/media/video";
 
-/** One product video, MP4 or WebM, up to 3 MB. `value` is its key in the media bucket. */
+/** One video, MP4 or WebM, up to 3 MB. `value` is its key in the media bucket (older banners: a full link). */
 export function VideoField({
   value,
   onChange,
@@ -45,7 +45,7 @@ export function VideoField({
       <p className="mb-1.5 text-[0.66rem] font-medium tracking-[0.12em] uppercase">Video (optional)</p>
       {value ? (
         <div className="flex flex-wrap items-end gap-3">
-          <video src={`${MEDIA_BASE}/${value}`} controls muted playsInline className="max-h-72 max-w-full bg-sand" />
+          <video src={videoSrc(value)} controls muted playsInline className="max-h-72 max-w-full bg-sand" />
           <Btn variant="outline" onClick={() => onChange("")}>
             <Trash2 className="size-3.5" /> Remove video
           </Btn>

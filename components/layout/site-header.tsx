@@ -65,7 +65,7 @@ export function SiteHeader({ nav }: { nav: NavItem[] }) {
           <button
             type="button"
             className={cn(iconBtn, "md:hidden")}
-            aria-label="Search the collection"
+            aria-label="Search"
             onClick={() => openOverlay("search")}
           >
             <Search className="size-[19px] stroke-[1.3]" />
@@ -76,12 +76,12 @@ export function SiteHeader({ nav }: { nav: NavItem[] }) {
             className={cn(
               "hidden h-10 w-52 items-center gap-2.5 rounded-full border px-4 text-left text-[0.8125rem] whitespace-nowrap transition-colors duration-500 md:flex lg:w-64",
               transparent
-                ? "border-cream/40 bg-cream/10 hover:border-cream"
-                : "border-line bg-cream text-taupe-strong hover:border-ink",
+                ? "border-cream/20 bg-cream/10 hover:border-cream/50"
+                : "border-line/60 bg-cream text-taupe-strong hover:border-ink/40",
             )}
           >
             <Search className="size-4 shrink-0 stroke-[1.4]" aria-hidden="true" />
-            Search the collection
+            Search
           </button>
         </div>
 

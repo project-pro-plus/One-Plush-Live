@@ -7,7 +7,7 @@ import { objectId, toImageRef } from "@/lib/admin/fields";
 import { cleanHtml } from "@/lib/admin/html";
 import type { AdminResult } from "@/lib/admin/types";
 import { TAGS } from "@/lib/catalog/tags";
-import { bannerInput, homeInput, navigationInput, postInput } from "@/lib/content/schemas";
+import { bannerInput, heroInput, homeInput, navigationInput, postInput } from "@/lib/content/schemas";
 import { arrangeFooter, arrangeMenu } from "@/lib/nav";
 import { HttpError } from "@/lib/security/http";
 import { Banner, Post, Product, Setting } from "@/models";
@@ -58,12 +58,47 @@ export async function saveHomeAction(input: unknown): Promise<AdminResult> {
   });
 }
 
+/** Saves the one home hero. Slides left over from the old slider are switched off, not deleted. */
+export async function saveHeroAction(input: unknown): Promise<AdminResult> {
+  return guarded("content:edit", async ({ log }) => {
+    const d = parse(heroInput, input);
+    const values = {
+      placement: "hero" as const,
+      name: "Home hero",
+      eyebrow: d.eyebrow || undefined,
+      title: d.title,
+      body: d.body || undefined,
+      ctas: d.ctas,
+      imageDesktop: toImageRef(d.imageDesktop),
+      imageMobile: toImageRef(d.imageMobile),
+      video: d.videoUrl ? { url: d.videoUrl, poster: toImageRef(d.videoPoster) } : undefined,
+      startsAt: undefined,
+      endsAt: undefined,
+      position: 0,
+      active: true,
+    };
+    // The same one the editor opened: the first slide that is on.
+    const before = await Banner.findOne({ placement: "hero", active: true }).sort({ position: 1, createdAt: 1 }).lean();
+    const saved = before
+      ? await Banner.findByIdAndUpdate(before._id, setOrUnset(values), { returnDocument: "after", runValidators: true })
+      : await Banner.create(values);
+    if (!saved) throw new HttpError(409, "The hero was changed by someone else. Reload the page and try again.");
+    await Banner.updateMany({ placement: "hero", _id: trusted({ $ne: saved._id }) }, { $set: { active: false } });
+    await log(
+      "banner.hero",
+      { type: "banner", id: String(saved._id), label: "Home hero" },
+      { before: snapshot(before), after: snapshot(values) },
+    );
+    updateTag(TAGS.content);
+    return { ok: true, message: "Hero saved. The home page shows it now." };
+  });
+}
+
 export async function saveBannerAction(id: string | null, input: unknown): Promise<AdminResult<{ id: string }>> {
   return guarded("content:edit", async ({ log }) => {
     const d = parse(bannerInput, input);
     if (d.startsAt && d.endsAt && d.endsAt <= d.startsAt)
       return fail("The end must be after the start.", { endsAt: "Must be after the start" });
-    if (d.placement === "hero" && !d.title) return fail("A hero slide needs a title.", { title: "Enter a title" });
     const values = {
       placement: d.placement,
       name: d.name,
@@ -73,7 +108,6 @@ export async function saveBannerAction(id: string | null, input: unknown): Promi
       ctas: d.ctas,
       imageDesktop: toImageRef(d.imageDesktop),
       imageMobile: toImageRef(d.imageMobile),
-      video: d.videoUrl ? { url: d.videoUrl, poster: toImageRef(d.videoPoster) } : undefined,
       popup: d.placement === "popup" ? d.popup : undefined,
       startsAt: d.startsAt ?? undefined,
       endsAt: d.endsAt ?? undefined,

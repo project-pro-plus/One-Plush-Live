@@ -1,5 +1,7 @@
 import { z } from "zod";
 import { href, int, mediaAsset, optionalDate, requiredText, seoInput, slugField, text } from "@/lib/admin/fields";
+import { HERO_BUTTONS } from "@/lib/content/hero";
+import { VIDEO_KEY } from "@/lib/media/video";
 
 /** Content forms (client-safe). */
 
@@ -38,7 +40,7 @@ export const navigationInput = z.strictObject({
 export type NavigationInput = z.input<typeof navigationInput>;
 
 export const HOME_SECTIONS = {
-  hero: "Hero slides",
+  hero: "Home hero",
   brand_marquee: "Brand ribbon",
   categories: "Shop by category tiles",
   promo_banners: "Promo banners",
@@ -62,14 +64,16 @@ export const homeInput = z.strictObject({
   tagline: requiredText(120),
 });
 
-export const BANNER_PLACEMENTS = { hero: "Home hero slide", home_promo: "Home promo banner", popup: "Pop-up" } as const;
-export const bannerInput = z.strictObject({
-  placement: z.enum(["hero", "home_promo", "popup"]),
-  name: requiredText(80, "Give it a name (only staff see it)"),
+export const BANNER_PLACEMENTS = { home_promo: "Home promo banner", popup: "Pop-up" } as const;
+/** The home hero: one text, one background, up to three buttons. */
+export const heroInput = z.strictObject({
   eyebrow: text(60).default(""),
-  title: text(140).default(""),
+  title: requiredText(140, "Enter the hero text"),
   body: text(400).default(""),
-  ctas: z.array(linkInput).max(2).default([]),
+  ctas: z
+    .array(z.strictObject({ label: requiredText(30, "Enter the button text"), href: link }))
+    .min(1, "Add at least one button")
+    .max(HERO_BUTTONS),
   imageDesktop: mediaAsset.nullable().default(null),
   imageMobile: mediaAsset.nullable().default(null),
   videoUrl: z
@@ -77,11 +81,23 @@ export const bannerInput = z.strictObject({
     .trim()
     .max(500)
     .refine(
-      (v) => v === "" || /^https:\/\/[^\s]+\.(mp4|webm)(\?.*)?$/i.test(v),
-      "Use an https link to an .mp4 or .webm file",
+      (v) => v === "" || VIDEO_KEY.test(v) || /^https:\/\/[^\s]+\.(mp4|webm)(\?.*)?$/i.test(v),
+      "Upload an MP4 or WebM video",
     )
     .default(""),
   videoPoster: mediaAsset.nullable().default(null),
+});
+export type HeroInput = z.input<typeof heroInput>;
+
+export const bannerInput = z.strictObject({
+  placement: z.enum(["home_promo", "popup"]),
+  name: requiredText(80, "Give it a name (only staff see it)"),
+  eyebrow: text(60).default(""),
+  title: text(140).default(""),
+  body: text(400).default(""),
+  ctas: z.array(linkInput).max(2).default([]),
+  imageDesktop: mediaAsset.nullable().default(null),
+  imageMobile: mediaAsset.nullable().default(null),
   popup: z
     .strictObject({ frequencyDays: int(0, 365), delaySeconds: int(0, 120), collectEmail: z.boolean() })
     .default({ frequencyDays: 7, delaySeconds: 8, collectEmail: true }),

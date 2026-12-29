@@ -1,7 +1,9 @@
 "use client";
 
 import { useState } from "react";
+import { cn } from "cn";
 import { Btn, ConfirmBtn, Input, Notice, Select, useAdminAction } from "@/components/admin/form";
+import { control } from "@/components/admin/ui-classes";
 import {
   changeStaffRoleAction,
   inviteStaffAction,
@@ -62,7 +64,7 @@ export function StaffRowActions({
       <div className="flex flex-wrap items-center gap-2">
         <select
           aria-label="Role"
-          className="h-9 border border-line bg-white px-2 text-sm"
+          className={cn(control, "h-9 w-auto")}
           value={r}
           onChange={(e) => setR(e.target.value as StaffRole)}
         >

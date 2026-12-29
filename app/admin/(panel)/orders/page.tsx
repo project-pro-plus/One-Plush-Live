@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { trusted } from "mongoose";
+import { cn } from "cn";
 import { OrderTable, type OrderRow } from "@/components/admin/order-table";
 import {
   ButtonLink,
@@ -104,7 +105,7 @@ async function OrdersPageContent({ searchParams }: PageProps<"/admin/orders">) {
             name="q"
             defaultValue={f.q}
             placeholder="Order no., name, phone, email, waybill"
-            className={`${control} min-w-64`}
+            className={cn(control, "min-w-64")}
           />
         </FilterField>
         <FilterField label="Status">

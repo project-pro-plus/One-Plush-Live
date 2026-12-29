@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 };
 
 export default async function BrandsPage() {
-  const brands = (await getBrands()).filter((b) => b.productCount > 0);
+  const brands = (await getBrands()).filter((b) => b.featured || b.productCount > 0);
   const groups = new Map<string, typeof brands>();
   for (const b of brands) {
     const letter = /^[a-z]/i.test(b.name) ? b.name[0].toUpperCase() : "#";
@@ -65,7 +65,7 @@ export default async function BrandsPage() {
                         </span>
                         {b.origin && <span className="ml-3 text-xs text-taupe-strong">{b.origin}</span>}
                       </span>
-                      <span className="text-xs text-taupe-strong tabular-nums">{b.productCount}</span>
+                      <span className="text-xs text-taupe-strong tabular-nums">{b.productCount || "Coming soon"}</span>
                     </Link>
                   </li>
                 ))}

@@ -18,15 +18,18 @@ import { ImageField } from "@/components/admin/image-field";
 import { RichText } from "@/components/admin/rich-text";
 import { SeoFields, type SeoValue } from "@/components/admin/seo-fields";
 import { Panel } from "@/components/admin/ui";
+import { VideoField } from "@/components/admin/video-field";
 import {
   deleteBannerAction,
   deletePostAction,
   saveBannerAction,
+  saveHeroAction,
   saveHomeAction,
   saveNavigationAction,
   savePostAction,
 } from "@/lib/actions/admin/content";
 import { slugify } from "@/lib/admin/fields";
+import type { HeroButton } from "@/lib/content/hero";
 import { HOME_SECTIONS, type HomeSectionKey } from "@/lib/content/schemas";
 import type { MediaAsset } from "@/lib/media/url";
 import type { FooterColumn } from "@/lib/nav";
@@ -249,7 +252,7 @@ export function HomeForm({
       <Panel title="Tagline">
         <Input
           label="Tagline"
-          hint="Shown large on the first hero slide when it has no title of its own."
+          hint="Used as the hero text until you save one under Banners & pop-ups → Home hero."
           value={v.tagline}
           onChange={(e) => setV({ ...v, tagline: e.target.value })}
         />
@@ -295,10 +298,119 @@ export function HomeForm({
   );
 }
 
+/* ─────────────────────────── Home hero ─────────────────────────── */
+
+export type HeroValue = {
+  eyebrow: string;
+  title: string;
+  body: string;
+  ctas: HeroButton[];
+  imageDesktop: MediaAsset | null;
+  imageMobile: MediaAsset | null;
+  videoUrl: string;
+  videoPoster: MediaAsset | null;
+};
+
+export function HeroForm({ initial }: { initial: HeroValue }) {
+  const [v, setV] = useState(initial);
+  const save = useAdminAction(saveHeroAction);
+  const set = <K extends keyof HeroValue>(k: K, val: HeroValue[K]) => setV((p) => ({ ...p, [k]: val }));
+  const f = save.fieldError;
+  // Empty buttons aren’t sent, so an error’s number counts only the filled ones.
+  const filled = v.ctas.filter((c) => c.label || c.href);
+  const ctaError = (c: HeroButton, k: keyof HeroButton) =>
+    filled.includes(c) ? f(`ctas.${filled.indexOf(c)}.${k}`) : undefined;
+  return (
+    <div className="max-w-3xl space-y-6">
+      <Notice result={save.result} />
+      <Panel title="Text" description="Stays the same while the buttons change.">
+        <div className="space-y-4">
+          <Input label="Small heading" value={v.eyebrow} onChange={(e) => set("eyebrow", e.target.value)} />
+          <Input
+            label="Hero text"
+            hint="Wrap one word in *asterisks* for the italic accent."
+            value={v.title}
+            error={f("title")}
+            onChange={(e) => set("title", e.target.value)}
+          />
+          <TextArea
+            label="Text below (optional)"
+            rows={2}
+            maxLength={400}
+            value={v.body}
+            onChange={(e) => set("body", e.target.value)}
+          />
+        </div>
+      </Panel>
+      <Panel title="Buttons" description="Up to three. They take turns every 7 seconds; leave one empty to skip it.">
+        <div className="space-y-4">
+          {v.ctas.map((c, i) => {
+            const change = (patch: Partial<HeroButton>) =>
+              set(
+                "ctas",
+                v.ctas.map((x, j) => (j === i ? { ...x, ...patch } : x)),
+              );
+            return (
+              <div key={i} className="grid gap-3 sm:grid-cols-2">
+                <Input
+                  label={`Button ${i + 1}`}
+                  maxLength={30}
+                  value={c.label}
+                  error={ctaError(c, "label")}
+                  onChange={(e) => change({ label: e.target.value })}
+                />
+                <Input
+                  label="Link"
+                  placeholder="/new-in"
+                  value={c.href}
+                  error={ctaError(c, "href")}
+                  onChange={(e) => change({ href: e.target.value })}
+                />
+              </div>
+            );
+          })}
+          {f("ctas") && <p className="text-xs text-danger">{f("ctas")}</p>}
+        </div>
+      </Panel>
+      <Panel title="Background">
+        <div className="space-y-6">
+          <div>
+            <VideoField value={v.videoUrl} error={f("videoUrl")} onChange={(x) => set("videoUrl", x)} />
+            <p className="mt-1.5 text-xs text-taupe-strong">
+              Fills the hero background, muted and looping. Without a video or image here, the store’s own video shows.
+            </p>
+          </div>
+          {v.videoUrl && (
+            <ImageField
+              label="Video poster"
+              slot="video-poster"
+              value={v.videoPoster}
+              onChange={(x) => set("videoPoster", x)}
+            />
+          )}
+          <ImageField
+            label="Desktop image"
+            slot="hero-desktop"
+            value={v.imageDesktop}
+            onChange={(x) => set("imageDesktop", x)}
+          />
+          <ImageField
+            label="Phone image"
+            slot="hero-mobile"
+            value={v.imageMobile}
+            onChange={(x) => set("imageMobile", x)}
+          />
+        </div>
+      </Panel>
+      <SaveBar pending={save.pending} onSave={() => save.run({ ...v, ctas: filled })} label="Save hero" />
+    </div>
+  );
+}
+
 /* ─────────────────────────── Banners ─────────────────────────── */
 
 export type BannerValue = {
-  placement: "hero" | "home_promo" | "popup";
+  placement: "home_promo" | "popup";
   name: string;
   eyebrow: string;
   title: string;
@@ -306,8 +418,6 @@ export type BannerValue = {
   ctas: { label: string; href: string }[];
   imageDesktop: MediaAsset | null;
   imageMobile: MediaAsset | null;
-  videoUrl: string;
-  videoPoster: MediaAsset | null;
   popup: { frequencyDays: number; delaySeconds: number; collectEmail: boolean };
   startsAt: string;
   endsAt: string;
@@ -341,7 +451,6 @@ export function BannerForm({ id, initial }: { id: string | null; initial: Banner
                 onChange={(e) => set("placement", e.target.value as BannerValue["placement"])}
                 disabled={!!id}
               >
-                <option value="hero">Home hero slide</option>
                 <option value="home_promo">Home promo banner</option>
                 <option value="popup">Pop-up</option>
               </Select>
@@ -388,37 +497,7 @@ export function BannerForm({ id, initial }: { id: string | null; initial: Banner
           </Panel>
           <Panel title="Images">
             <div className="space-y-6">
-              {v.placement === "hero" ? (
-                <>
-                  <ImageField
-                    label="Desktop image"
-                    slot="hero-desktop"
-                    value={v.imageDesktop}
-                    onChange={(x) => set("imageDesktop", x)}
-                  />
-                  <ImageField
-                    label="Phone image"
-                    slot="hero-mobile"
-                    value={v.imageMobile}
-                    onChange={(x) => set("imageMobile", x)}
-                  />
-                  <Input
-                    label="Video (optional)"
-                    hint="An https link to an .mp4 or .webm (muted, loops). Plays only for visitors who allow motion."
-                    value={v.videoUrl}
-                    error={f("videoUrl")}
-                    onChange={(e) => set("videoUrl", e.target.value)}
-                  />
-                  {v.videoUrl && (
-                    <ImageField
-                      label="Video poster"
-                      slot="video-poster"
-                      value={v.videoPoster}
-                      onChange={(x) => set("videoPoster", x)}
-                    />
-                  )}
-                </>
-              ) : v.placement === "home_promo" ? (
+              {v.placement === "home_promo" ? (
                 <ImageField
                   label="Banner image"
                   slot="promo-banner"

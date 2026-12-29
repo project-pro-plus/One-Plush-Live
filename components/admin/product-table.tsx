@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { cn } from "cn";
 import { Btn, Notice, useAdminAction } from "@/components/admin/form";
 import { Badge, Table, td } from "@/components/admin/ui";
 import { control } from "@/components/admin/ui-classes";
@@ -49,7 +50,7 @@ export function ProductTable({ rows }: { rows: ProductRow[] }) {
             <span className="text-sm">{sel.length} selected</span>
             <select
               aria-label="Bulk change"
-              className={`${control} w-auto`}
+              className={cn(control, "w-auto")}
               value={op}
               onChange={(e) => setOp(e.target.value)}
             >
@@ -69,7 +70,7 @@ export function ProductTable({ rows }: { rows: ProductRow[] }) {
             {op === "price:" && (
               <input
                 aria-label="Percent"
-                className={`${control} w-24`}
+                className={cn(control, "w-24")}
                 type="number"
                 min={-90}
                 max={500}

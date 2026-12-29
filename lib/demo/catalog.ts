@@ -9,20 +9,26 @@ import type { ProductArtSpec } from "@/lib/catalog/art";
 export type DemoBrand = { slug: string; name: string; origin: string };
 
 export const brands: DemoBrand[] = [
-  { slug: "charlotte-tilbury", name: "Charlotte Tilbury", origin: "London" },
-  { slug: "dr-jart", name: "Dr. Jart+", origin: "Seoul" },
-  { slug: "drunk-elephant", name: "Drunk Elephant", origin: "Houston" },
-  { slug: "fenty-beauty", name: "Fenty Beauty", origin: "Los Angeles" },
-  { slug: "glow-recipe", name: "Glow Recipe", origin: "New York" },
-  { slug: "huda-beauty", name: "Huda Beauty", origin: "Dubai" },
-  { slug: "laneige", name: "Laneige", origin: "Seoul" },
+  { slug: "rhode", name: "Rhode", origin: "Los Angeles" },
   { slug: "rare-beauty", name: "Rare Beauty", origin: "Los Angeles" },
+  { slug: "charlotte-tilbury", name: "Charlotte Tilbury", origin: "London" },
+  { slug: "sephora-collection", name: "Sephora Collection", origin: "Paris" },
+  { slug: "kerastase", name: "Kérastase", origin: "Paris" },
   { slug: "sol-de-janeiro", name: "Sol de Janeiro", origin: "Rio de Janeiro" },
+  { slug: "kayali", name: "Kayali", origin: "Dubai" },
   { slug: "the-ordinary", name: "The Ordinary", origin: "Toronto" },
+  { slug: "huda-beauty", name: "Huda Beauty", origin: "Dubai" },
+  { slug: "biodance", name: "Biodance", origin: "Seoul" },
+  { slug: "mac-cosmetics", name: "MAC Cosmetics", origin: "Toronto" },
+  { slug: "torriden", name: "Torriden", origin: "Seoul" },
+  { slug: "summer-fridays", name: "Summer Fridays", origin: "Los Angeles" },
+  { slug: "laneige", name: "Laneige", origin: "Seoul" },
+  { slug: "carolina-herrera", name: "Carolina Herrera", origin: "New York" },
 ];
 
+/** Home tiles while no main category has a photo in the admin. */
 export const shopCategories = [
-  { name: "Face Care", href: "/c/skincare", art: { shape: "dropper", tint: "#e7cfc1", cap: "#c9a96e", bg: "#efe4da" } },
+  { name: "Skincare", href: "/c/skincare", art: { shape: "dropper", tint: "#e7cfc1", cap: "#c9a96e", bg: "#efe4da" } },
   { name: "Makeup", href: "/c/makeup", art: { shape: "lipstick", tint: "#b86a64", cap: "#c9a96e", bg: "#ecdcd5" } },
   {
     name: "Fragrance",
@@ -31,9 +37,4 @@ export const shopCategories = [
   },
   { name: "Hair", href: "/c/hair", art: { shape: "pump", tint: "#cdbfae", cap: "#2b2522", bg: "#e9e2d8" } },
   { name: "Bath & Body", href: "/c/body", art: { shape: "jar", tint: "#e3c3a4", cap: "#f6efe6", bg: "#f2e8dd" } },
-  {
-    name: "Sun Care",
-    href: "/c/skincare/sun-care",
-    art: { shape: "tube", tint: "#f1d79a", cap: "#c9a96e", bg: "#f5ecd8" },
-  },
 ] satisfies { name: string; href: string; art: ProductArtSpec }[];

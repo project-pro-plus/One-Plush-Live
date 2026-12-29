@@ -185,6 +185,7 @@ export async function getBrands(): Promise<BrandSummary[]> {
     logo: asset(b.logo as ImageRef | undefined),
     banner: asset(b.banner as ImageRef | undefined),
     featured: !!b.featured,
+    position: b.position ?? 0,
     productCount: byId.get(String(b._id)) ?? 0,
   }));
 }
@@ -232,6 +233,7 @@ export async function getCategoryTree(): Promise<CategoryNode[]> {
       path: c.path,
       level: c.level,
       description: c.description ?? null,
+      image: asset(c.image as ImageRef | undefined),
       banner: asset(c.banner as ImageRef | undefined),
       children: [],
       productCount: n.get(c.path) ?? 0,

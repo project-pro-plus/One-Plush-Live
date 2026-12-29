@@ -64,16 +64,25 @@ export const CATEGORY_TREE: { name: string; slug: string; children?: { name: str
 ];
 
 export const BRANDS = [
-  { slug: "charlotte-tilbury", name: "Charlotte Tilbury", origin: "London", country: "United Kingdom", featured: true },
-  { slug: "dr-jart", name: "Dr. Jart+", origin: "Seoul", country: "South Korea", featured: true },
-  { slug: "drunk-elephant", name: "Drunk Elephant", origin: "Houston", country: "United States", featured: false },
-  { slug: "fenty-beauty", name: "Fenty Beauty", origin: "Los Angeles", country: "United States", featured: true },
-  { slug: "glow-recipe", name: "Glow Recipe", origin: "New York", country: "United States", featured: false },
-  { slug: "huda-beauty", name: "Huda Beauty", origin: "Dubai", country: "United Arab Emirates", featured: true },
-  { slug: "laneige", name: "Laneige", origin: "Seoul", country: "South Korea", featured: true },
+  { slug: "rhode", name: "Rhode", origin: "Los Angeles", country: "United States", featured: true },
   { slug: "rare-beauty", name: "Rare Beauty", origin: "Los Angeles", country: "United States", featured: true },
-  { slug: "sol-de-janeiro", name: "Sol de Janeiro", origin: "Rio de Janeiro", country: "Brazil", featured: false },
-  { slug: "the-ordinary", name: "The Ordinary", origin: "Toronto", country: "Canada", featured: false },
+  { slug: "charlotte-tilbury", name: "Charlotte Tilbury", origin: "London", country: "United Kingdom", featured: true },
+  { slug: "sephora-collection", name: "Sephora Collection", origin: "Paris", country: "France", featured: true },
+  { slug: "kerastase", name: "Kérastase", origin: "Paris", country: "France", featured: true },
+  { slug: "sol-de-janeiro", name: "Sol de Janeiro", origin: "Rio de Janeiro", country: "Brazil", featured: true },
+  { slug: "kayali", name: "Kayali", origin: "Dubai", country: "United Arab Emirates", featured: true },
+  { slug: "the-ordinary", name: "The Ordinary", origin: "Toronto", country: "Canada", featured: true },
+  { slug: "huda-beauty", name: "Huda Beauty", origin: "Dubai", country: "United Arab Emirates", featured: true },
+  { slug: "biodance", name: "Biodance", origin: "Seoul", country: "South Korea", featured: true },
+  { slug: "mac-cosmetics", name: "MAC Cosmetics", origin: "Toronto", country: "Canada", featured: true },
+  { slug: "torriden", name: "Torriden", origin: "Seoul", country: "South Korea", featured: true },
+  { slug: "summer-fridays", name: "Summer Fridays", origin: "Los Angeles", country: "United States", featured: true },
+  { slug: "laneige", name: "Laneige", origin: "Seoul", country: "South Korea", featured: true },
+  { slug: "carolina-herrera", name: "Carolina Herrera", origin: "New York", country: "United States", featured: true },
+  { slug: "dr-jart", name: "Dr. Jart+", origin: "Seoul", country: "South Korea", featured: false },
+  { slug: "drunk-elephant", name: "Drunk Elephant", origin: "Houston", country: "United States", featured: false },
+  { slug: "fenty-beauty", name: "Fenty Beauty", origin: "Los Angeles", country: "United States", featured: false },
+  { slug: "glow-recipe", name: "Glow Recipe", origin: "New York", country: "United States", featured: false },
 ];
 
 export type SeedVariant = {

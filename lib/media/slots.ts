@@ -104,7 +104,7 @@ export const UPLOAD_SLOTS: Record<SlotId, UploadSlot> = {
   },
   "hero-desktop": {
     id: "hero-desktop",
-    label: "Hero slide — desktop & tablet",
+    label: "Home hero — desktop & tablet",
     usedFor: "Full-width home page hero on screens 768px and wider",
     ratio: [16, 9],
     ratioLabel: "16:9 landscape",
@@ -116,7 +116,7 @@ export const UPLOAD_SLOTS: Record<SlotId, UploadSlot> = {
     alpha: false,
     folder: "hero",
     tips: [
-      "Keep the left 45% calm — the headline and buttons sit there",
+      "Keep the middle calm — the headline and button sit there",
       "Upload a separate 4:5 mobile image as well, so nothing important is cropped on phones",
       ...PHOTO_TIPS,
     ],
@@ -124,7 +124,7 @@ export const UPLOAD_SLOTS: Record<SlotId, UploadSlot> = {
   },
   "hero-mobile": {
     id: "hero-mobile",
-    label: "Hero slide — mobile",
+    label: "Home hero — phone",
     usedFor: "Home page hero on phones (under 768px)",
     ratio: [4, 5],
     ratioLabel: "4:5 portrait",
@@ -135,7 +135,7 @@ export const UPLOAD_SLOTS: Record<SlotId, UploadSlot> = {
     quality: 85,
     alpha: false,
     folder: "hero",
-    tips: ["Keep the lower half calm — the headline and buttons sit there on phones", ...PHOTO_TIPS],
+    tips: ["Keep the middle calm — the headline and button sit there on phones", ...PHOTO_TIPS],
     multiple: false,
   },
   "category-tile": {

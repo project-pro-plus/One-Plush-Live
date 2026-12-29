@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import { Fragment } from "react";
 import { mediaSrc } from "@/lib/media/url";
 import { BrandMarquee } from "@/components/home/brand-marquee";
-import { CategoryTiles } from "@/components/home/category-tiles";
-import { Hero, type HeroSlide } from "@/components/home/hero";
+import { CategoryTiles, type CategoryTile } from "@/components/home/category-tiles";
+import { Hero, type HeroContent } from "@/components/home/hero";
 import { HomeLoader } from "@/components/home/home-loader";
 import { ProductCarousel } from "@/components/home/product-carousel";
 import { PromoCountdown } from "@/components/home/promo-countdown";
@@ -12,22 +12,26 @@ import { BrandGrid, DeliveryModes, NewsletterSection, RitualEdit, TrustPoints } 
 import { whatsappLink } from "@/lib/config/site";
 import { PromoBanners } from "@/components/home/promo-banners";
 import { RichTitle } from "@/components/content/rich-title";
+import { heroButtons } from "@/lib/content/hero";
 import { getBanners, getStoreContent } from "@/lib/content/site";
 import type { HomeSectionKey } from "@/lib/content/schemas";
 import { getFlashSale } from "@/lib/promotions/public";
 import { shopCategories } from "@/lib/demo/catalog";
-import { getBrands, getProductRail } from "@/lib/catalog/queries";
+import { getBrands, getCategoryTree, getProductRail } from "@/lib/catalog/queries";
 import { JsonLd, storeLd } from "@/lib/seo/json-ld";
+
+/** Shown until the hero has a video or an image of its own. New file = new name (cached for a year). */
+const HERO_VIDEO = { src: "/video/hero-v1.mp4", poster: "/video/hero-v1.webp" };
 
 export const metadata: Metadata = { alternates: { canonical: "/" } };
 
 /**
  * Home page. Products and brands come from the catalogue; slides, banners and the
  * order of sections from Admin → Content (all cached and refreshed on save).
- * Without hero slides in the admin, the built-in designs below are shown.
+ * Without a hero saved in the admin, the built-in text below is shown.
  */
 export default async function HomePage() {
-  const [bestSellers, newArrivals, brands, content, heroBanners, promoBanners, flash] = await Promise.all([
+  const [bestSellers, newArrivals, allBrands, content, heroBanners, promoBanners, flash] = await Promise.all([
     getProductRail("best", 10),
     getProductRail("new", 10),
     getBrands(),
@@ -38,98 +42,50 @@ export default async function HomePage() {
   ]);
   const settings = content.settings;
 
-  const builtIn: HeroSlide[] = [
-    {
-      id: "tagline",
-      eyebrow: "Authentic imported beauty",
-      // The first word after "Nature’s" gets the italic accent unless the admin marked one with *asterisks*.
-      title: (
-        <RichTitle
-          text={
-            settings.tagline.includes("*")
-              ? settings.tagline
-              : settings.tagline.replace("Nature’s Finest", "Nature’s *Finest*")
-          }
-        />
-      ),
-      body: "Authentic skincare, makeup and fragrance from the world’s most-loved houses — chosen by hand, delivered across Sri Lanka.",
-      ctas: [
-        { label: "Shop Best Sellers", href: "/best-sellers" },
-        { label: "Explore Brands", href: "/brands" },
-      ],
-      art: {
-        background: "radial-gradient(80% 70% at 72% 45%, #4a3b30 0%, #2b2522 45%, #14110f 100%)",
-        products: [
-          { shape: "perfume", tint: "#e2c08d", cap: "#1a1715", bg: "" },
-          { shape: "dropper", tint: "#c98f7c", cap: "#efe6dc", bg: "" },
-          { shape: "jar", tint: "#efe3d3", cap: "#c9a96e", bg: "" },
-        ],
-      },
-    },
-    {
-      id: "festive",
-      eyebrow: "The Festive Edit",
-      title: (
-        <>
-          Gifts, <em>wrapped</em> in intention.
-        </>
-      ),
-      body: "Fragrance, lip sets and treasured minis — gift-wrapped by hand with a personal note, on request at checkout.",
-      ctas: [
-        { label: "Shop Gifts & Sets", href: "/c/gifts-sets" },
-        { label: "View Offers", href: "/offers" },
-      ],
-      art: {
-        background: "radial-gradient(80% 70% at 70% 45%, #5a3a3a 0%, #2e1f20 50%, #140d0e 100%)",
-        products: [
-          { shape: "lipstick", tint: "#b4545a", cap: "#c9a96e", bg: "" },
-          { shape: "perfume", tint: "#e7b9a8", cap: "#c9a96e", bg: "" },
-          { shape: "compact", tint: "#e9c9a8", cap: "#c9a96e", bg: "" },
-        ],
-      },
-    },
-    {
-      id: "preorder",
-      eyebrow: "Pre-Order",
-      title: (
-        <>
-          The world’s newest launches, <em>sourced</em> for you.
-        </>
-      ),
-      body: `Reserve the latest releases before they arrive. Imported to order and delivered in around ${settings.preOrderEtaWorkingDays} working days.`,
-      ctas: [
-        { label: "Shop Pre-Order", href: "/pre-order" },
-        { label: "How It Works", href: "/pre-orders" },
-      ],
-      art: {
-        background: "radial-gradient(80% 70% at 70% 45%, #3b4038 0%, #22251f 50%, #0f110e 100%)",
-        products: [
-          { shape: "pump", tint: "#cfe0d6", cap: "#1a1715", bg: "" },
-          { shape: "tube", tint: "#f1d79a", cap: "#1a1715", bg: "" },
-          { shape: "jar", tint: "#8fae8b", cap: "#e9efe4", bg: "" },
-        ],
-      },
-    },
-  ];
+  // The brand slider and grid: featured brands in the admin's order (all of them if none is featured).
+  const featured = allBrands.filter((b) => b.featured).sort((a, b) => a.position - b.position);
+  const brands = featured.length ? featured : allBrands;
 
-  const ART = builtIn.map((s) => s.art);
-  const slides: HeroSlide[] = heroBanners.length
-    ? heroBanners.map((b, i) => ({
-        id: b.id,
-        eyebrow: b.eyebrow,
-        title: <RichTitle text={b.title || settings.tagline} />,
-        body: b.body,
-        ctas: b.ctas,
-        media: b.imageDesktop ? { desktop: b.imageDesktop, mobile: b.imageMobile } : undefined,
-        video: b.video ? { src: b.video.src, poster: b.video.poster ? mediaSrc(b.video.poster) : "" } : undefined,
-        art: ART[i % ART.length],
-      }))
-    : builtIn;
+  // Main categories only (never sub-categories), in the admin's order, once they have a photo.
+  const withPhoto = (await getCategoryTree()).filter((c) => c.image);
+  const tiles: CategoryTile[] = withPhoto.length
+    ? withPhoto.map((c) => ({ name: c.name, href: `/c/${c.path}`, image: c.image }))
+    : shopCategories;
+
+  const first = heroBanners[0];
+  // The first word after "Nature’s" gets the italic accent unless the admin marked one with *asterisks*.
+  const tagline = settings.tagline.includes("*")
+    ? settings.tagline
+    : settings.tagline.replace("Nature’s Finest", "Nature’s *Finest*");
+  const hero: HeroContent = first
+    ? {
+        eyebrow: first.eyebrow,
+        title: <RichTitle text={first.title || settings.tagline} />,
+        body: first.body,
+        buttons: heroButtons(heroBanners),
+        video: first.video
+          ? { src: first.video.src, poster: first.video.poster ? mediaSrc(first.video.poster) : undefined }
+          : first.imageDesktop
+            ? undefined
+            : HERO_VIDEO,
+        media: first.imageDesktop ? { desktop: first.imageDesktop, mobile: first.imageMobile } : undefined,
+      }
+    : {
+        eyebrow: "Authentic imported beauty",
+        title: <RichTitle text={tagline} />,
+        body: "Authentic skincare, makeup and fragrance from the world’s most-loved houses — chosen by hand, delivered across Sri Lanka.",
+        video: HERO_VIDEO,
+        buttons: [
+          { label: "Shop Best Sellers", href: "/best-sellers" },
+          { label: "Shop Gifts & Sets", href: "/c/gifts-sets" },
+          { label: "Shop Pre-Order", href: "/pre-order" },
+        ],
+      };
 
   const sections: Record<HomeSectionKey, React.ReactNode> = {
-    hero: <Hero slides={slides} />,
+    hero: <Hero {...hero} />,
     brand_marquee: <BrandMarquee brands={brands} />,
-    categories: <CategoryTiles categories={shopCategories} />,
+    categories: <CategoryTiles categories={tiles} />,
     promo_banners: <PromoBanners banners={promoBanners} />,
     flash_sale: flash && (
       <PromoCountdown

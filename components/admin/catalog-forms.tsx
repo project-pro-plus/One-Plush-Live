@@ -151,7 +151,7 @@ export function BrandForm({
             <div className="space-y-3">
               <Check label="Shown in the store" checked={v.active} onChange={(e) => set("active", e.target.checked)} />
               <Check
-                label="Featured (first in menus)"
+                label="Featured (in the home page brand slider)"
                 checked={v.featured}
                 onChange={(e) => set("featured", e.target.checked)}
               />

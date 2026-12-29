@@ -6,7 +6,7 @@ import { DEFAULT_HOME, footerColumnInput, menuItemInput, type HomeSectionKey } f
 import { TAGS } from "@/lib/catalog/tags";
 import { connectDb, isDbConfigured } from "@/lib/db/connect";
 import { toAsset, type ImageRef } from "@/lib/media/ref";
-import { mediaSrc, type MediaAsset } from "@/lib/media/url";
+import { mediaSrc, videoSrc, type MediaAsset } from "@/lib/media/url";
 import { arrangeFooter, arrangeMenu, footerNav, mainNav, type FooterColumn, type NavItem } from "@/lib/nav";
 import { Banner, Setting } from "@/models/Content";
 
@@ -119,7 +119,9 @@ export async function getBanners(placement: "hero" | "home_promo" | "popup"): Pr
       ctas: (b.ctas ?? []).filter((c) => c.label && c.href).map((c) => ({ label: c.label!, href: c.href! })),
       imageDesktop: toAsset(b.imageDesktop as ImageRef | undefined),
       imageMobile: toAsset(b.imageMobile as ImageRef | undefined),
-      video: b.video?.url ? { src: b.video.url, poster: toAsset(b.video.poster as ImageRef | undefined) } : null,
+      video: b.video?.url
+        ? { src: videoSrc(b.video.url), poster: toAsset(b.video.poster as ImageRef | undefined) }
+        : null,
       popup:
         placement === "popup"
           ? {

@@ -1,3 +1,5 @@
+import { BrandLogo } from "@/components/store/brand-logo";
+import type { MediaAsset } from "@/lib/media/url";
 import Link from "next/link";
 import { ArrowRight, Clock3, Lock, MessageCircle, PackageCheck, ShieldCheck, Truck } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -5,7 +7,7 @@ import { Reveal } from "@/components/motion/reveal";
 import { ProductArt } from "@/components/store/product-art";
 import { SectionHeading } from "@/components/home/section-heading";
 import { NewsletterForm } from "@/components/store/newsletter-form";
-type BrandLink = { slug: string; name: string; origin: string | null };
+type BrandLink = { slug: string; name: string; origin: string | null; logo: MediaAsset | null };
 
 /* ─────────────── The Ritual Edit (editorial, Admin → CMS) ─────────────── */
 export function RitualEdit() {
@@ -198,7 +200,7 @@ export function BrandGrid({ brands }: { brands: BrandLink[] }) {
         eyebrow="Shop by brand"
         title={
           <>
-            Ten houses, <em>one</em> address.
+            Loved houses, <em>one</em> address.
           </>
         }
         link={{ label: "Brands A–Z", href: "/brands" }}
@@ -210,7 +212,9 @@ export function BrandGrid({ brands }: { brands: BrandLink[] }) {
               href={`/brands/${b.slug}`}
               className="group flex aspect-[4/3] flex-col items-center justify-center gap-2 px-4 text-center transition-colors duration-500 hover:bg-ivory"
             >
-              <span className="font-serif text-xl font-light sm:text-2xl">{b.name}</span>
+              <span className="flex h-16 max-w-full items-center justify-center">
+                <BrandLogo name={b.name} logo={b.logo} />
+              </span>
               <span className="eyebrow text-taupe-strong transition-colors group-hover:text-brand-accent-text">
                 {b.origin}
               </span>

@@ -7,7 +7,7 @@
  *
  * Reads MONGODB_URI (and SEED_SUPERADMIN_*) from .env.
  */
-import mongoose, { Types, trusted, type Document, type Model } from "mongoose";
+import mongoose, { Types, type Document, type Model } from "mongoose";
 import { hash } from "@node-rs/argon2";
 import { slugify } from "@/lib/admin/fields";
 import { baseFrom } from "@/lib/catalog/variant-base";
@@ -381,51 +381,25 @@ async function seedContent() {
       { title: p.title, body: "<p>Content to be supplied by ONE PLUSH.</p>", status: "draft" },
     );
   }
-  // Hero slides matching the home page's built-in designs, ready for real photos in the admin.
   const s = getSiteSettings();
-  const slides = [
-    {
-      name: "Hero — Tagline",
-      eyebrow: "Authentic imported beauty",
-      title: s.tagline.replace("Nature’s Finest", "Nature’s *Finest*"),
-      body: "Authentic skincare, makeup and fragrance from the world’s most-loved houses — chosen by hand, delivered across Sri Lanka.",
-      ctas: [
-        { label: "Shop Best Sellers", href: "/best-sellers" },
-        { label: "Explore Brands", href: "/brands" },
-      ],
-    },
-    {
-      name: "Hero — Festive",
-      eyebrow: "The Festive Edit",
-      title: "Gifts, *wrapped* in intention.",
-      body: "Fragrance, lip sets and treasured minis — gift-wrapped by hand with a personal note, on request at checkout.",
-      ctas: [
-        { label: "Shop Gifts & Sets", href: "/c/gifts-sets" },
-        { label: "View Offers", href: "/offers" },
-      ],
-    },
-    {
-      name: "Hero — Pre-order",
-      eyebrow: "Pre-Order",
-      title: "The world’s newest launches, *sourced* for you.",
-      body: `Reserve the latest releases before they arrive. Imported to order and delivered in around ${s.preOrderEtaWorkingDays} working days.`,
-      ctas: [
-        { label: "Shop Pre-Order", href: "/pre-order" },
-        { label: "How It Works", href: "/pre-orders" },
-      ],
-    },
-  ];
-  if (!DRY) {
-    // Earlier seeds made plainer placeholder slides; remove them if nobody has added a picture.
-    await Banner.deleteMany({
-      placement: "hero",
-      name: trusted({ $in: ["Hero 1 — Tagline", "Hero 2 — Pre-order", "Hero 3 — Festive"] }),
-      "imageDesktop.key": trusted({ $exists: false }),
-    });
-  }
-  for (const [i, slide] of slides.entries()) {
-    await upsert(Banner, { placement: "hero", name: slide.name }, { ...slide, position: i, active: true });
-  }
+  // One hero; never touches one that staff already saved.
+  if (DRY || !(await Banner.exists({ placement: "hero" })))
+    await upsert(
+      Banner,
+      { placement: "hero", name: "Home hero" },
+      {
+        eyebrow: "Authentic imported beauty",
+        title: s.tagline.replace("Nature’s Finest", "Nature’s *Finest*"),
+        body: "Authentic skincare, makeup and fragrance from the world’s most-loved houses — chosen by hand, delivered across Sri Lanka.",
+        ctas: [
+          { label: "Shop Best Sellers", href: "/best-sellers" },
+          { label: "Shop Gifts & Sets", href: "/c/gifts-sets" },
+          { label: "Shop Pre-Order", href: "/pre-order" },
+        ],
+        position: 0,
+        active: true,
+      },
+    );
 }
 
 async function seedSuperAdmin() {

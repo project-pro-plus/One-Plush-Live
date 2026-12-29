@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { cn } from "cn";
 import { Btn, useAdminAction } from "@/components/admin/form";
 import { control } from "@/components/admin/ui-classes";
 import { adjustStockAction } from "@/lib/actions/admin/inventory";
@@ -32,7 +33,7 @@ export function StockAdjust({ product, sku, stock }: { product: string; sku: str
     >
       <select
         aria-label="How"
-        className={`${control} h-9 w-auto`}
+        className={cn(control, "h-9 w-auto")}
         value={mode}
         onChange={(e) => setMode(e.target.value as typeof mode)}
       >
@@ -42,7 +43,7 @@ export function StockAdjust({ product, sku, stock }: { product: string; sku: str
       </select>
       <input
         aria-label="Quantity"
-        className={`${control} h-9 w-20`}
+        className={cn(control, "h-9 w-20")}
         type="number"
         min={0}
         required
@@ -52,7 +53,7 @@ export function StockAdjust({ product, sku, stock }: { product: string; sku: str
       />
       <select
         aria-label="Reason"
-        className={`${control} h-9 w-auto`}
+        className={cn(control, "h-9 w-auto")}
         value={reason}
         onChange={(e) => setReason(e.target.value)}
       >
@@ -64,7 +65,7 @@ export function StockAdjust({ product, sku, stock }: { product: string; sku: str
       </select>
       <input
         aria-label="Note"
-        className={`${control} h-9 w-40`}
+        className={cn(control, "h-9 w-40")}
         placeholder="Note (optional)"
         maxLength={300}
         value={note}

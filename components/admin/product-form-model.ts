@@ -50,6 +50,9 @@ export type ProductForm = {
   seo: SeoValue;
 };
 
+/** Stock a new variant starts with; staff can change it before saving. */
+export const NEW_STOCK = "5";
+
 export const emptyVariant = (): VariantForm => ({
   id: null,
   sku: "",
@@ -60,7 +63,7 @@ export const emptyVariant = (): VariantForm => ({
   colorName: "",
   colorHex: "",
   cost: "",
-  stock: "0",
+  stock: NEW_STOCK,
   image: null,
   isDefault: false,
   active: true,

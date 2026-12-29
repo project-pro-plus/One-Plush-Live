@@ -23,7 +23,13 @@ import { ColorField, SizeField, type ColorOption, type SizeOption } from "@/comp
 import { VideoField } from "@/components/admin/video-field";
 import { deleteProductAction, duplicateProductAction, saveProductAction } from "@/lib/actions/admin/products";
 import { slugify } from "@/lib/admin/fields";
-import { emptyVariant, type AttrKey, type ProductForm, type VariantForm } from "@/components/admin/product-form-model";
+import {
+  emptyVariant,
+  NEW_STOCK,
+  type AttrKey,
+  type ProductForm,
+  type VariantForm,
+} from "@/components/admin/product-form-model";
 
 const ATTRS: { key: AttrKey; attr: string; label: string }[] = [
   { key: "skinTypes", attr: "skin-type", label: "Skin type" },
@@ -347,7 +353,7 @@ export function ProductEditor({
                           onClick={() =>
                             set("variants", [
                               ...v.variants.slice(0, i + 1),
-                              { ...x, id: null, sku: "", stock: "0", reserved: 0, isDefault: false },
+                              { ...x, id: null, sku: "", stock: NEW_STOCK, reserved: 0, isDefault: false },
                               ...v.variants.slice(i + 1),
                             ])
                           }

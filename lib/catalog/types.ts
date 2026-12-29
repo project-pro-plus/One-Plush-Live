@@ -82,6 +82,8 @@ export type BrandSummary = {
   logo: MediaAsset | null;
   banner: MediaAsset | null;
   featured: boolean;
+  /** Place among the featured brands. */
+  position: number;
   productCount: number;
 };
 
@@ -92,6 +94,8 @@ export type CategoryNode = {
   path: string;
   level: number;
   description: string | null;
+  /** 3:4 photo for the home page tile. */
+  image: MediaAsset | null;
   banner: MediaAsset | null;
   children: CategoryNode[];
   productCount: number;

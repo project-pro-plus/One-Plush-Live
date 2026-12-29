@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Trash2 } from "lucide-react";
+import { cn } from "cn";
 import { Btn, Check, Input, Notice, Select, TextArea, useAdminAction } from "@/components/admin/form";
 import { Panel } from "@/components/admin/ui";
 import { control } from "@/components/admin/ui-classes";
@@ -139,7 +140,7 @@ export function ManualOrderForm({ codEnabled, bankEnabled }: { codEnabled: boole
                     min={1}
                     max={l.available ?? 20}
                     aria-label={`Quantity of ${l.title}`}
-                    className={`${control} w-20`}
+                    className={cn(control, "w-20")}
                     value={l.qty}
                     onChange={(e) =>
                       setLines(

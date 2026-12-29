@@ -58,7 +58,7 @@ export function MegaMenu({
 
   return (
     <nav aria-label="Main" onMouseLeave={closeSoon} onMouseEnter={clear}>
-      <ul className="flex items-center justify-center gap-x-5 xl:gap-x-7">
+      <ul className="flex items-center justify-center gap-x-4 xl:gap-x-7">
         {items.map((item) => {
           const hasPanel = !!item.columns?.length;
           const isOpen = open === item.label;
