@@ -7,13 +7,14 @@ import { attributeInput, brandInput, categoryInput, collectionInput } from "@/li
 import { objectId, toImageRef } from "@/lib/admin/fields";
 import { cleanHtml } from "@/lib/admin/html";
 import type { AdminResult } from "@/lib/admin/types";
+import { editedVariants, usageOf, USAGE_FIELDS, type UsingProduct } from "@/lib/admin/attribute-usage";
+import { connectDb } from "@/lib/db/connect";
 import { TAGS } from "@/lib/catalog/tags";
-import { filterValue } from "@/lib/catalog/filter-values";
 import { RESERVED_KEYS } from "@/lib/catalog/filters";
-import { COLOR_KEY, typesOf } from "@/lib/catalog/variant-types";
+import { COLOR_KEY } from "@/lib/catalog/variant-types";
 import { HttpError } from "@/lib/security/http";
 import { Attribute, Brand, Category, Product, ProductCollection } from "@/models";
-import { trusted } from "mongoose";
+import { trusted, type ClientSession } from "mongoose";
 
 const seoOf = (s: { title: string; description: string; noindex: boolean }) => ({
   title: s.title || undefined,
@@ -114,12 +115,8 @@ export async function deleteCategoryAction(id: string): Promise<AdminResult> {
 
 /* ───────────────────────────── attributes ───────────────────────────── */
 
-/** Takes filter values that no longer exist off every product. */
-async function untag(values: string[]) {
-  const some = trusted({ $in: values });
-  await Product.updateMany({ filterValues: some }, { $pull: { filterValues: some } });
-  updateTag(TAGS.products);
-}
+const plural = (n: number) => `${n} product${n === 1 ? "" : "s"}`;
+const usingProducts = () => Product.find().select(USAGE_FIELDS).lean() as unknown as Promise<UsingProduct[]>;
 
 export async function saveAttributeAction(id: string | null, input: unknown): Promise<AdminResult<{ id: string }>> {
   return guarded("catalog:edit", async ({ log }) => {
@@ -136,21 +133,63 @@ export async function saveAttributeAction(id: string | null, input: unknown): Pr
       return fail("There is already an attribute with this name.", { name: "Already used" });
     const position = before ? d.position : await Attribute.countDocuments();
     const values = { ...d, position, unit: d.kind === "variant" ? d.unit || undefined : undefined };
-    const saved = key
-      ? await Attribute.findByIdAndUpdate(key, setOrUnset(values), { returnDocument: "after", runValidators: true })
-      : await Attribute.create(values);
+    const products = before ? await usingProducts() : [];
+    if (before) {
+      const { byValue } = usageOf(before, products);
+      const gone = before.values.find((v) => byValue[v.value] && !d.values.some((x) => x.value === v.value));
+      if (gone)
+        return fail(
+          `“${gone.label}” is used by ${plural(byValue[gone.value])}, so it can’t be removed. Change them first.`,
+        );
+    }
+    // Editing a value also changes the product variants that use it.
+    const edited =
+      before?.kind === "variant"
+        ? products.flatMap((p) => {
+            const e = editedVariants(p, before.key, before.values, d.values);
+            if (e.clash)
+              throw new HttpError(409, `“${p.title}” would get two variants with the same choices. Change it first.`);
+            return e.changes.length ? [{ p, ...e }] : [];
+          })
+        : [];
+    const conn = await connectDb();
+    const saved = await conn.connection.transaction(async (session: ClientSession) => {
+      const doc = key
+        ? await Attribute.findByIdAndUpdate(key, setOrUnset(values), {
+            returnDocument: "after",
+            runValidators: true,
+            session,
+          })
+        : (await Attribute.create([values], { session }))[0];
+      for (const { p, types, changes } of edited) {
+        await Product.updateOne({ _id: p._id }, { $set: { variantTypes: types } }, { session });
+        for (const { id: vid, set, dropName } of changes)
+          await Product.updateOne(
+            { _id: p._id, "variants._id": vid },
+            {
+              $set: Object.fromEntries(
+                Object.entries(set).flatMap(([k, v]) => (v === undefined ? [] : [[`variants.$.${k}`, v]])),
+              ),
+              ...(dropName ? { $unset: { "variants.$.name": 1 } } : {}),
+            },
+            { session },
+          );
+      }
+      return doc;
+    });
     if (!saved) throw new HttpError(404, "That attribute no longer exists.");
     await log(
       key ? "attribute.update" : "attribute.create",
       { type: "attribute", id: String(saved._id), label: d.name },
       { before: snapshot(before), after: snapshot(d) },
     );
-    const gone = (before?.kind === "filter" ? before.values : [])
-      .filter((v) => !d.values.some((x) => x.value === v.value))
-      .map((v) => filterValue(d.key, v.value));
-    if (gone.length) await untag(gone);
+    if (edited.length) updateTag(TAGS.products);
     updateTag(TAGS.attributes);
-    return { ok: true, data: { id: String(saved._id) } };
+    return {
+      ok: true,
+      message: edited.length ? `Saved. The variants of ${plural(edited.length)} were changed too.` : undefined,
+      data: { id: String(saved._id) },
+    };
   });
 }
 
@@ -158,16 +197,15 @@ export async function deleteAttributeAction(id: string): Promise<AdminResult> {
   return guarded("catalog:edit", async ({ log }) => {
     const key = parse(objectId, id);
     const found = await Attribute.findById(key).lean();
-    if (found?.kind === "variant") {
-      if (found.key === COLOR_KEY) throw new HttpError(400, "Color can’t be deleted: it is the type with swatches.");
-      const products = await Product.find().select("variantTypes variants.color variants.size").lean();
-      const n = products.filter((p) => typesOf(p).includes(found.key)).length;
-      if (n)
-        throw new HttpError(409, `${n} product${n === 1 ? " uses" : "s use"} this variant type. Change them first.`);
-    }
+    if (found?.key === COLOR_KEY) throw new HttpError(400, "Color can’t be deleted: it is the type with swatches.");
+    const n = found ? usageOf(found, await usingProducts()).total : 0;
+    if (n)
+      throw new HttpError(
+        409,
+        `${plural(n)} ${n === 1 ? "uses" : "use"} this attribute. Remove it from ${n === 1 ? "it" : "them"} first.`,
+      );
     const a = await Attribute.findByIdAndDelete(key).lean();
     await log("attribute.delete", { type: "attribute", id, label: a?.name }, { before: snapshot(a) });
-    if (found?.kind === "filter") await untag(found.values.map((v) => filterValue(found.key, v.value)));
     updateTag(TAGS.attributes);
     return { ok: true, message: "Attribute deleted." };
   });

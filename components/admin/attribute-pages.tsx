@@ -3,7 +3,8 @@ import { notFound } from "next/navigation";
 import { AttributeForm } from "@/components/admin/catalog-forms";
 import { ButtonLink, Empty, PageHeader, Table, td } from "@/components/admin/ui";
 import { idParam, openPage } from "@/lib/admin/load";
-import { Attribute } from "@/models";
+import { USAGE_FIELDS, usageOf, type UsingProduct } from "@/lib/admin/attribute-usage";
+import { Attribute, Product } from "@/models";
 
 /** Filter and variant attributes are the same records with a different use, on their own pages. */
 const KINDS = {
@@ -94,12 +95,14 @@ export async function AttributeEdit({ kind, param }: { kind: AttributeKind; para
   const id = idParam(param);
   const a = id ? await Attribute.findById(id).lean() : null;
   if (id && (!a || (a.kind === "variant") !== (kind === "variant"))) notFound();
+  const products = a ? ((await Product.find().select(USAGE_FIELDS).lean()) as unknown as UsingProduct[]) : [];
   return (
     <>
       <PageHeader title={a?.name ?? `New ${k.one}`} back={{ href: k.path, label: k.title }} />
       <AttributeForm
         id={id}
         path={k.path}
+        usage={a ? usageOf(a, products) : { total: 0, byValue: {} }}
         initial={{
           kind,
           key: a?.key ?? "",

@@ -1,22 +1,40 @@
 /**
- * Creates the usual variant attributes (Color, Size (ml), Size (g), Pack, Scent) and copies the
- * filter values of older products to the new format.
+ * Creates the usual variant attributes (Color, Size (ml), Size (g), Pack, Scent) and
+ * moves older products onto the new variant and filter attributes.
  *
  *   npm run attributes                shows what would change, writes nothing
  *   npm run attributes -- --apply     saves it (a copy goes to .backups/ first)
  *
  * An attribute that already exists is left as it is. The old single "Size" is split into ml and g,
- * then removed if nothing in it is left over. Products only gain a field. Safe to run again.
+ * then removed if nothing in it is left over. Safe to run again.
  */
 import { mkdir, writeFile } from "node:fs/promises";
 import mongoose from "mongoose";
 import { BSON } from "mongodb";
+import { repeatsChoices, type UsingProduct } from "@/lib/admin/attribute-usage";
 import { filterValuesOf } from "@/lib/catalog/filter-values";
-import { sizeKeyFor } from "@/lib/catalog/variant-types";
+import { sizeKeyFor, toOptions, typesOf, valuesOf, withUnit } from "@/lib/catalog/variant-types";
 import { dbName } from "@/lib/config/app";
 import { usualTypes } from "./usual-types";
 
 const APPLY = process.argv.includes("--apply");
+
+/** The product's variant types and filter values, and every variant's choices, in the new fields. */
+function moved(p: UsingProduct) {
+  const types = typesOf(p);
+  const $set: Record<string, unknown> = { variantTypes: types, filterValues: filterValuesOf(p) };
+  const $unset: Record<string, ""> = {};
+  p.variants.forEach((v, i) => {
+    const values = valuesOf(v, types);
+    if (types.includes("size-ml")) values["size-ml"] = withUnit(values["size-ml"], "ml");
+    if (types.includes("size-g")) values["size-g"] = withUnit(values["size-g"], "g");
+    const { options, size } = toOptions(values, types);
+    $set[`variants.${i}.options`] = options;
+    if (size) $set[`variants.${i}.size`] = size;
+    if (repeatsChoices(v)) $unset[`variants.${i}.name`] = "";
+  });
+  return Object.keys($unset).length ? { $set, $unset } : { $set };
+}
 
 async function main() {
   if (!process.env.MONGODB_URI) throw new Error("MONGODB_URI is missing in .env");
@@ -39,9 +57,13 @@ async function main() {
   if (dropSize) console.log("- Size: every value is now in Size (ml) or Size (g)");
   else if (size) console.log(`  Size stays, for: ${leftOver.join(", ")}`);
   const products = mongoose.connection.db!.collection("products");
-  const old = await products.find({ filterValues: { $exists: false } }).toArray();
-  if (old.length) console.log(`~ ${old.length} products: copy their filter values`);
+  const old = await products
+    .find({ $or: [{ filterValues: { $exists: false } }, { variantTypes: { $exists: false } }] })
+    .toArray();
+  if (old.length) console.log(`~ ${old.length} products: move to the new attributes`);
   if (!add.length && !dropSize && !old.length) return console.log("Nothing to change.");
+  for (const p of old as unknown as UsingProduct[])
+    console.log(`    ${p.title}: ${typesOf(p).join(" + ") || "no choices"}`);
   if (!APPLY) return console.log("Nothing was written. Add --apply to save.");
 
   await mkdir(".backups", { recursive: true });
@@ -54,8 +76,9 @@ async function main() {
     await products.bulkWrite(
       old.map((p) => ({
         updateOne: {
-          filter: { _id: p._id, filterValues: { $exists: false } },
-          update: { $set: { filterValues: filterValuesOf(p as Parameters<typeof filterValuesOf>[0]) } },
+          // Only if nobody edited the product since it was read.
+          filter: { _id: p._id, updatedAt: p.updatedAt },
+          update: moved(p as unknown as UsingProduct),
         },
       })),
     );

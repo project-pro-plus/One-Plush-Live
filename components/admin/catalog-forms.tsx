@@ -315,6 +315,7 @@ const NEW_HEX = "#c9a96e";
 export const AttributeForm = freshAfterCreate(function AttributeForm({
   id,
   path,
+  usage,
   initial,
   onCreated,
 }: {
@@ -322,6 +323,8 @@ export const AttributeForm = freshAfterCreate(function AttributeForm({
   id: string | null;
   /** The list this attribute belongs to. */
   path: string;
+  /** Products using it, in all and per value. */
+  usage: { total: number; byValue: Record<string, number> };
   initial: Required<AttributeInput>;
 }) {
   const router = useRouter();
@@ -350,13 +353,44 @@ export const AttributeForm = freshAfterCreate(function AttributeForm({
     [next[i], next[i + d]] = [next[i + d], next[i]];
     setRows(next);
   };
-  // Empty rows are ignored. A saved filter value keeps its slug when renamed: products point to it.
-  const filled = rows.map((r) => ({ ...r, label: withUnit(r.label, v.unit) })).filter((r) => r.label);
-  const values = filled.map((r) => ({
-    label: r.label,
-    value: (!isVariant && r.value) || slugify(r.label),
-    ...(isColor ? { hex: r.hex } : {}),
-  }));
+  // Empty rows are ignored. A saved value keeps its slug when renamed: that is how its products are found.
+  const taken = new Set(rows.filter((r) => r.label.trim()).map((r) => r.value));
+  const filled = rows.flatMap((r) => {
+    const label = withUnit(r.label, v.unit);
+    if (!label) return [];
+    let value = r.value;
+    for (let n = 1; !value; n++) {
+      const slug = `${slugify(label).slice(0, 74) || "value"}${n > 1 ? `-${n}` : ""}`;
+      if (!taken.has(slug)) value = slug;
+    }
+    taken.add(value);
+    return [{ ...r, label, value }];
+  });
+  const values = filled.map((r) => ({ label: r.label, value: r.value, ...(isColor ? { hex: r.hex } : {}) }));
+  const products = (n: number) => `${n} product${n === 1 ? "" : "s"}`;
+  /** Used values that were edited. */
+  const edited = initial.values.flatMap((old) => {
+    const now = filled.find((r) => r.value === old.value);
+    const changed = now && (now.label !== old.label || (isColor && now.hex !== (old.hex ?? NEW_HEX)));
+    return isVariant && changed && usage.byValue[old.value] ? [{ from: old.label, to: now.label }] : [];
+  });
+  const submit = () => {
+    if (
+      edited.length &&
+      !window.confirm(
+        `This also changes the variants of the products that use ${edited.map((e) => (e.from === e.to ? `“${e.from}”` : `“${e.from}” (now “${e.to}”)`)).join(", ")}. Save?`,
+      )
+    )
+      return;
+    save.run({ ...v, kind: initial.kind, position: initial.position, values }, (r) => {
+      if (!r.ok) return;
+      if (id) setRows(filled);
+      else if (r.data) {
+        onCreated();
+        router.replace(`${path}/${r.data.id}`);
+      }
+    });
+  };
   const valuesError =
     f("values") ??
     values.map((_, i) => f(`values.${i}.label`) ?? f(`values.${i}.value`) ?? f(`values.${i}.hex`)).find(Boolean);
@@ -402,8 +436,8 @@ export const AttributeForm = freshAfterCreate(function AttributeForm({
         title={`${isVariant ? "Default values" : "Values"} (${filled.length})`}
         description={
           isVariant
-            ? "Offered on every variant. Staff can still type another value on a product. Saved products keep the values they have."
-            : "Shown in this order. A value you remove here is also taken off its products."
+            ? "Offered on every variant. Staff can still type another value on a product."
+            : "Shown in this order in the shop and on products."
         }
         aside={
           <Btn variant="outline" onClick={() => add()}>
@@ -411,6 +445,16 @@ export const AttributeForm = freshAfterCreate(function AttributeForm({
           </Btn>
         }
       >
+        {usage.total > 0 && (
+          <p role="note" className="mb-4 border border-champagne bg-sand/60 px-3 py-2 text-sm">
+            Used by {products(usage.total)}.{" "}
+            {isVariant
+              ? "If you edit a value here, the product variants that use it change too. Orders already placed stay as they are. "
+              : "If you rename a value here, it changes on its products too. "}
+            A value in use can’t be removed{isColor ? "" : ", and this attribute can’t be deleted,"} until no product
+            uses it.
+          </p>
+        )}
         {valuesError && <p className="mb-3 text-sm text-danger">{valuesError}</p>}
         <ul className="space-y-2">
           {rows.map((r, i) => (
@@ -438,6 +482,11 @@ export const AttributeForm = freshAfterCreate(function AttributeForm({
                   add(i + 1);
                 }}
               />
+              {!!r.value && !!usage.byValue[r.value] && (
+                <span className="shrink-0 text-xs whitespace-nowrap text-taupe-strong">
+                  {products(usage.byValue[r.value])}
+                </span>
+              )}
               <span className="flex shrink-0">
                 <Btn
                   variant="ghost"
@@ -461,6 +510,8 @@ export const AttributeForm = freshAfterCreate(function AttributeForm({
                   variant="ghost"
                   className="px-2"
                   aria-label={`Remove ${r.label || "value"}`}
+                  title={r.value && usage.byValue[r.value] ? "Used by products" : undefined}
+                  disabled={!!r.value && !!usage.byValue[r.value]}
                   onClick={() => setRows(rows.filter((_, j) => j !== i))}
                 >
                   <Trash2 className="size-4" />
@@ -474,13 +525,8 @@ export const AttributeForm = freshAfterCreate(function AttributeForm({
       <Actions
         what="attribute"
         pending={save.pending}
-        onSave={() =>
-          save.run(
-            { ...v, kind: initial.kind, position: initial.position, values },
-            (r) => r.ok && !id && r.data && (onCreated(), router.replace(`${path}/${r.data.id}`)),
-          )
-        }
-        onDelete={id && !isColor ? () => del.run(id, (r) => r.ok && router.replace(path)) : undefined}
+        onSave={submit}
+        onDelete={id && !isColor && !usage.total ? () => del.run(id, (r) => r.ok && router.replace(path)) : undefined}
         deleting={del.pending}
       />
     </div>

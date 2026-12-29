@@ -49,7 +49,8 @@ export const attributeInput = z.strictObject({
       }),
     )
     .max(200)
-    .refine((v) => new Set(v.map((x) => x.value)).size === v.length, "Each value must be different"),
+    .refine((v) => new Set(v.map((x) => x.value)).size === v.length, "Each value must be different")
+    .refine((v) => new Set(v.map((x) => x.label.toLowerCase())).size === v.length, "Two values have the same name"),
   position: int(0, 9999).default(0),
 });
 export type AttributeInput = z.output<typeof attributeInput>;

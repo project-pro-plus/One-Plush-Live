@@ -91,11 +91,29 @@ test("staff add a variant type, use it on a product, and shoppers choose from it
   await main.getByRole("button", { name: "60 ml" }).click();
   await expect(main.getByRole("button", { name: "60 ml" })).toHaveAttribute("aria-pressed", "true");
 
-  // A type in use can't be deleted.
+  // Editing a value warns, then changes the product. A value or type in use can't be removed.
   page.on("dialog", (d) => d.accept());
   await page.goto(typeUrl);
+  await expect(page.getByRole("note")).toContainText("the product variants that use it change too");
+  await expect(page.getByRole("button", { name: "Delete" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Remove 1 oz" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Remove Jumbo" })).toBeEnabled();
+  await page.getByLabel("Value 1").fill("1.5");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByText("The variants of 1 product were changed too.")).toBeVisible();
+  await page.goto(`/p/${slug}`);
+  await expect(main.getByRole("button", { name: "1.5 oz" })).toBeVisible();
+
+  // Once no product uses it, it can be deleted.
+  await page.goto(productUrl);
+  // Retried: a click before the page is hydrated is undone.
+  await expect(() => types.getByLabel(typeName).uncheck({ timeout: 2000 })).toPass();
+  await page.getByRole("button", { name: "Save product" }).click();
+  await expect(saved).toBeVisible();
+  await page.goto(typeUrl);
   await page.getByRole("button", { name: "Delete" }).click();
-  await expect(page.getByText("1 product uses this variant type")).toBeVisible();
+  await expect(page).toHaveURL(/variant-attributes$/);
+  await expect(page.getByRole("link", { name: typeName })).toHaveCount(0);
 });
 
 test("a new filter attribute works on products and in the shop", async ({ page }) => {
@@ -105,9 +123,9 @@ test("a new filter attribute works on products and in the shop", async ({ page }
   await staffSignIn(page);
   await page.goto("/admin/catalog/attributes/new");
   await page.getByLabel("Name", { exact: true }).fill(`Coverage ${tag}`);
-  await page.getByLabel("Value 1").fill("Sheer look");
+  await page.getByLabel("Value 1").fill(`Sheer ${tag}`);
   await page.getByLabel("Value 1").press("Enter");
-  await page.getByLabel("Value 2").fill("Full look");
+  await page.getByLabel("Value 2").fill(`Full ${tag}`);
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page).toHaveURL(/catalog\/attributes\/[a-f0-9]{24}$/);
   const url = page.url();
@@ -118,7 +136,7 @@ test("a new filter attribute works on products and in the shop", async ({ page }
     await page.locator("tbody").getByRole("link").first().click();
     await page
       .getByRole("group", { name: `Coverage ${tag}` })
-      .getByLabel(i ? "Sheer look" : "Full look")
+      .getByLabel(i ? `Sheer ${tag}` : `Full ${tag}`)
       .check();
     await page.getByRole("button", { name: "Save product" }).click();
     await expect(page.getByRole("status").filter({ hasText: "Saved." })).toBeVisible();
@@ -127,19 +145,17 @@ test("a new filter attribute works on products and in the shop", async ({ page }
   const main = page.locator("main");
   await page.goto("/c/makeup");
   await main.getByRole("button", { name: `Coverage ${tag}` }).click();
-  await main.getByRole("checkbox", { name: /Full look/ }).click({ force: true });
-  await expect(page).toHaveURL(new RegExp(`coverage-${tag}=full-look`));
+  await main.getByRole("checkbox", { name: `Full ${tag}` }).click({ force: true });
+  await expect(page).toHaveURL(new RegExp(`coverage-${tag}=full-${tag}`));
   await expect(main.getByText("1 product", { exact: true })).toBeVisible();
   await page.goto(`/p/${products[0]}`);
-  await expect(main.getByText("Full look")).toBeVisible();
+  await expect(main.getByText(`Full ${tag}`)).toBeVisible();
   // Older links with the short names still filter.
   await page.goto("/shop?skin=sensitive");
   await expect(main.getByRole("list", { name: "Active filters" })).toContainText("Sensitive");
 
-  page.on("dialog", (d) => d.accept());
   await page.goto(url);
-  await page.getByRole("button", { name: "Delete" }).click();
-  await expect(page).toHaveURL(/catalog\/attributes$/);
-  await page.goto(`/p/${products[0]}`);
-  await expect(main.getByText("Full look")).toHaveCount(0);
+  await expect(page.getByRole("note")).toContainText("Used by 2 products");
+  await expect(page.getByRole("button", { name: "Delete" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: `Remove Full ${tag}` })).toBeDisabled();
 });

@@ -89,12 +89,16 @@ export async function addToBag(page: Page, href = PRODUCT) {
 /** Fills the delivery details on /checkout. */
 export async function fillAddress(page: Page, who: { email?: string; first: string; last: string }) {
   const m = page.locator("main");
+  // The district list follows the province only once the page is live. Anything typed before that is lost.
+  await expect(async () => {
+    await m.getByLabel("Province").selectOption("Western");
+    await m.getByLabel("District").selectOption("Colombo", { timeout: 1000 });
+    await expect(m.getByLabel("Town or city").locator("option").nth(1)).toBeAttached({ timeout: 1000 });
+  }).toPass();
+  await m.getByLabel("Town or city").selectOption({ index: 1 });
   if (who.email) await m.getByLabel("Email").fill(who.email);
   await m.getByLabel("Mobile number").fill("0771234567");
   await m.getByLabel("First name").fill(who.first);
   await m.getByLabel("Last name").fill(who.last);
   await m.getByLabel("Street address").fill("12 Test Lane");
-  await m.getByLabel("Province").selectOption("Western");
-  await m.getByLabel("District").selectOption("Colombo");
-  await m.getByLabel("Town or city").selectOption({ index: 1 });
 }

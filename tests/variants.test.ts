@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { editedVariants, usageOf } from "@/lib/admin/attribute-usage";
 import { attributeInput } from "@/lib/admin/catalog-schemas";
 import { productInput } from "@/lib/admin/product-schema";
 import { baseFrom, inheritPrice, ownPrice, toStored, toTyped, variantLabel } from "@/lib/catalog/variant-base";
@@ -129,6 +130,83 @@ describe("variant types", () => {
     );
     expect(types[2].values[1].label).toBe("8 g (mini)");
     for (const t of types) expect(attributeInput.safeParse({ ...t, values: t.values }).error?.issues ?? []).toEqual([]);
+  });
+});
+
+describe("editing an attribute that products use", () => {
+  const values = [
+    { value: "50-ml", label: "50 ml" },
+    { value: "90-ml", label: "90 ml" },
+  ];
+  const product = {
+    _id: "p",
+    title: "Mist",
+    variantTypes: ["size-ml", "scent"],
+    variants: ["50 ml", "90 ml"].map((size, i) => ({
+      _id: i,
+      name: i ? "Big one" : "50 ml",
+      size,
+      options: [
+        { key: "size-ml", value: size },
+        { key: "scent", value: "Rose" },
+      ],
+    })),
+  };
+
+  it("counts the products per value", () => {
+    const size = { kind: "variant", key: "size-ml", values: [...values, { value: "10-ml", label: "10 ml" }] };
+    expect(usageOf(size, [product])).toEqual({ total: 1, byValue: { "50-ml": 1, "90-ml": 1 } });
+    expect(usageOf({ ...size, key: "pack" }, [product]).total).toBe(0);
+    const old = { _id: 1, title: "Old", variants: [{ _id: 1, size: "50 ml" }], attributes: { finish: ["matte"] } };
+    expect(usageOf(size, [old]).byValue).toEqual({ "50-ml": 1 });
+    const finish = { kind: "filter", key: "finish", values: [{ value: "matte", label: "Matte" }] };
+    expect(usageOf(finish, [old, product])).toEqual({ total: 1, byValue: { matte: 1 } });
+  });
+
+  it("changes the variants that use the value, and nothing else", () => {
+    const { changes, clash } = editedVariants(product, "size-ml", values, [
+      { value: "50-ml", label: "55 ml" },
+      values[1],
+    ]);
+    expect(clash).toBe(false);
+    expect(changes).toEqual([
+      {
+        id: 0,
+        dropName: true,
+        set: {
+          size: "55 ml",
+          options: [
+            { key: "size-ml", value: "55 ml" },
+            { key: "scent", value: "Rose" },
+          ],
+        },
+      },
+    ]);
+    const swapped = values.map((v, i) => ({ ...v, label: values[1 - i].label }));
+    expect(editedVariants(product, "size-ml", values, swapped).changes.map((x) => x.set.size)).toEqual([
+      "90 ml",
+      "50 ml",
+    ]);
+  });
+
+  it("notices when two variants would become the same", () => {
+    const [first] = values;
+    expect(editedVariants(product, "size-ml", [first], [{ ...first, label: "90 ml" }]).clash).toBe(true);
+  });
+
+  it("follows a new swatch unless the product has its own", () => {
+    const red = { value: "red", label: "Red", hex: "#aa0000" };
+    const p = {
+      _id: "p",
+      title: "Lip",
+      variants: ["#AA0000", "#ff0000"].map((hex, i) => ({ _id: i, color: { name: "Red", hex }, size: `${i + 1} g` })),
+    };
+    const { changes } = editedVariants(p, "color", [red], [{ ...red, label: "Ruby", hex: "#bb0000" }]);
+    expect(changes.map((x) => x.set.color)).toEqual([
+      { name: "Ruby", hex: "#bb0000" },
+      { name: "Ruby", hex: "#ff0000" },
+    ]);
+    expect(changes[0].set.size).toBe("1 g");
   });
 });
 
