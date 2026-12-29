@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
 import {
   Btn,
   Check,
@@ -11,6 +11,7 @@ import {
   Notice,
   Select,
   TextArea,
+  freshAfterCreate,
   lines,
   useAdminAction,
 } from "@/components/admin/form";
@@ -29,13 +30,13 @@ import {
   saveCollectionAction,
 } from "@/lib/actions/admin/catalog";
 import {
-  VARIANT_KEYS,
   type AttributeInput,
   type BrandInput,
   type CategoryInput,
   type CollectionInput,
 } from "@/lib/admin/catalog-schemas";
 import { slugify } from "@/lib/admin/fields";
+import { COLOR_KEY, withUnit } from "@/lib/catalog/variant-types";
 import { control } from "@/components/admin/ui-classes";
 import type { MediaAsset } from "@/lib/media/url";
 
@@ -86,10 +87,12 @@ function useSlug(initial: string, isNew: boolean) {
   };
 }
 
-export function BrandForm({
+export const BrandForm = freshAfterCreate(function BrandForm({
   id,
   initial,
+  onCreated,
 }: {
+  onCreated: () => void;
   id: string | null;
   initial: WithImages<Required<BrandInput>, "logo" | "banner">;
 }) {
@@ -172,19 +175,26 @@ export function BrandForm({
       <Actions
         what="brand"
         pending={save.pending}
-        onSave={() => save.run(v, (r) => r.ok && !id && r.data && router.replace(`/admin/catalog/brands/${r.data.id}`))}
+        onSave={() =>
+          save.run(
+            v,
+            (r) => r.ok && !id && r.data && (onCreated(), router.replace(`/admin/catalog/brands/${r.data.id}`)),
+          )
+        }
         onDelete={id ? () => del.run(id, (r) => r.ok && router.replace("/admin/catalog/brands")) : undefined}
         deleting={del.pending}
       />
     </div>
   );
-}
+});
 
-export function CategoryForm({
+export const CategoryForm = freshAfterCreate(function CategoryForm({
   id,
   initial,
   parents,
+  onCreated,
 }: {
+  onCreated: () => void;
   id: string | null;
   initial: WithImages<Required<CategoryInput>, "image" | "banner">;
   parents: { id: string; label: string }[];
@@ -287,116 +297,202 @@ export function CategoryForm({
         what="category"
         pending={save.pending}
         onSave={() =>
-          save.run(v, (r) => r.ok && !id && r.data && router.replace(`/admin/catalog/categories/${r.data.id}`))
+          save.run(
+            v,
+            (r) => r.ok && !id && r.data && (onCreated(), router.replace(`/admin/catalog/categories/${r.data.id}`)),
+          )
         }
         onDelete={id ? () => del.run(id, (r) => r.ok && router.replace("/admin/catalog/categories")) : undefined}
         deleting={del.pending}
       />
     </div>
   );
-}
+});
 
-export function AttributeForm({ id, initial }: { id: string | null; initial: Required<AttributeInput> }) {
+type ValueRow = { id: number; value: string; label: string; hex: string };
+const NEW_HEX = "#c9a96e";
+
+export const AttributeForm = freshAfterCreate(function AttributeForm({
+  id,
+  path,
+  initial,
+  onCreated,
+}: {
+  onCreated: () => void;
+  id: string | null;
+  /** The list this attribute belongs to. */
+  path: string;
+  initial: Required<AttributeInput>;
+}) {
   const router = useRouter();
-  const [v, setV] = useState(initial);
-  const [valuesText, setValuesText] = useState(initial.values.map((x) => x.label).join("\n"));
-  const save = useAdminAction((x: typeof v) => saveAttributeAction(id, x));
+  const isVariant = initial.kind === "variant";
+  const isColor = initial.key === COLOR_KEY;
+  const [v, setV] = useState({ key: initial.key, name: initial.name, unit: initial.unit });
+  const [keyTouched, setKeyTouched] = useState(!!id);
+  /** The row just added takes the cursor. */
+  const [newest, setNewest] = useState(-1);
+  const [rows, setRows] = useState<ValueRow[]>(() =>
+    initial.values.length
+      ? initial.values.map((x, i) => ({ id: i, value: x.value, label: x.label, hex: x.hex ?? NEW_HEX }))
+      : [{ id: 0, value: "", label: "", hex: NEW_HEX }],
+  );
+  const save = useAdminAction((x: AttributeInput) => saveAttributeAction(id, x));
   const del = useAdminAction((x: string) => deleteAttributeAction(x), { refresh: false });
   const f = save.fieldError;
-  const isVariant = VARIANT_KEYS.includes(initial.key);
-  const isColor = initial.key === "color";
-  const [colors, setColors] = useState(initial.values.map((x) => ({ ...x, hex: x.hex ?? "#c9a96e" })));
-  const slugOf = (label: string) => initial.values.find((x) => x.label === label)?.value ?? slugify(label);
-  const values = isColor
-    ? colors
-        .filter((c) => c.label.trim())
-        .map((c) => ({ label: c.label.trim(), value: slugOf(c.label.trim()), hex: c.hex }))
-    : lines(valuesText).map((label) => ({ label, value: slugOf(label) }));
+  const patch = (i: number, p: Partial<ValueRow>) => setRows(rows.map((x, j) => (j === i ? { ...x, ...p } : x)));
+  const add = (at = rows.length) => {
+    const rowId = Math.max(0, newest, ...rows.map((r) => r.id)) + 1;
+    setNewest(rowId);
+    setRows([...rows.slice(0, at), { id: rowId, value: "", label: "", hex: NEW_HEX }, ...rows.slice(at)]);
+  };
+  const move = (i: number, d: -1 | 1) => {
+    const next = [...rows];
+    [next[i], next[i + d]] = [next[i + d], next[i]];
+    setRows(next);
+  };
+  // Empty rows are ignored. A saved filter value keeps its slug when renamed: products point to it.
+  const filled = rows.map((r) => ({ ...r, label: withUnit(r.label, v.unit) })).filter((r) => r.label);
+  const values = filled.map((r) => ({
+    label: r.label,
+    value: (!isVariant && r.value) || slugify(r.label),
+    ...(isColor ? { hex: r.hex } : {}),
+  }));
+  const valuesError =
+    f("values") ??
+    values.map((_, i) => f(`values.${i}.label`) ?? f(`values.${i}.value`) ?? f(`values.${i}.hex`)).find(Boolean);
+
   return (
     <div className="max-w-2xl space-y-6">
       <Notice result={save.result ?? del.result} />
       <Panel title="Attribute">
         <div className="grid gap-4 sm:grid-cols-2">
-          <Input label="Name" value={v.name} error={f("name")} onChange={(e) => setV({ ...v, name: e.target.value })} />
           <Input
-            label="Key"
-            hint={isVariant ? "Fixed for variant attributes." : "Used in filter links. Don’t change it once in use."}
-            disabled={isVariant}
-            value={v.key}
-            error={f("key")}
-            onChange={(e) => setV({ ...v, key: e.target.value })}
+            label="Name"
+            placeholder={isVariant ? "Size (oz)" : "Coverage"}
+            value={v.name}
+            error={f("name") ?? (isVariant ? f("key") : undefined)}
+            onChange={(e) =>
+              setV({ ...v, name: e.target.value, key: keyTouched ? v.key : slugify(e.target.value).slice(0, 80) })
+            }
           />
+          {!isVariant && (
+            <Input
+              label="Key"
+              hint={id ? "Fixed: products and links use it." : "Used in filter links. It can’t be changed later."}
+              disabled={!!id}
+              value={v.key}
+              error={f("key")}
+              onChange={(e) => (setKeyTouched(true), setV({ ...v, key: e.target.value }))}
+            />
+          )}
+          {isVariant && !isColor && (
+            <Input
+              label="Unit (optional)"
+              placeholder="ml"
+              maxLength={10}
+              hint={v.unit.trim() ? `Typing 50 gives “50 ${v.unit.trim()}”` : "Added when only a number is typed"}
+              value={v.unit}
+              error={f("unit")}
+              onChange={(e) => setV({ ...v, unit: e.target.value })}
+            />
+          )}
         </div>
-        {isColor ? (
-          <div className="mt-4 space-y-2">
-            <p className="text-[0.66rem] font-medium tracking-[0.12em] uppercase">Colors</p>
-            {colors.map((c, i) => (
-              <div key={i} className="flex gap-2">
+      </Panel>
+      <Panel
+        title={`${isVariant ? "Default values" : "Values"} (${filled.length})`}
+        description={
+          isVariant
+            ? "Offered on every variant. Staff can still type another value on a product. Saved products keep the values they have."
+            : "Shown in this order. A value you remove here is also taken off its products."
+        }
+        aside={
+          <Btn variant="outline" onClick={() => add()}>
+            <Plus className="size-3.5" /> Add value
+          </Btn>
+        }
+      >
+        {valuesError && <p className="mb-3 text-sm text-danger">{valuesError}</p>}
+        <ul className="space-y-2">
+          {rows.map((r, i) => (
+            <li key={r.id} className="flex items-center gap-2">
+              {isColor && (
                 <input
                   type="color"
-                  aria-label={`Swatch for ${c.label || "new color"}`}
-                  value={c.hex}
-                  onChange={(e) => setColors(colors.map((x, j) => (j === i ? { ...x, hex: e.target.value } : x)))}
+                  aria-label={`Swatch for ${r.label || "new color"}`}
+                  value={r.hex}
+                  onChange={(e) => patch(i, { hex: e.target.value })}
                   className="h-10 w-11 shrink-0 border border-line bg-white"
                 />
-                <input
-                  aria-label="Color name"
-                  className={control}
-                  value={c.label}
-                  onChange={(e) => setColors(colors.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)))}
-                />
+              )}
+              <input
+                aria-label={`Value ${i + 1}`}
+                className={control}
+                maxLength={isVariant && !isColor ? 30 : 60}
+                value={r.label}
+                autoFocus={r.id === newest}
+                onChange={(e) => patch(i, { label: e.target.value })}
+                onBlur={() => r.label !== withUnit(r.label, v.unit) && patch(i, { label: withUnit(r.label, v.unit) })}
+                onKeyDown={(e) => {
+                  if (e.key !== "Enter" || !r.label.trim()) return;
+                  e.preventDefault();
+                  add(i + 1);
+                }}
+              />
+              <span className="flex shrink-0">
                 <Btn
                   variant="ghost"
-                  aria-label={`Remove ${c.label || "color"}`}
-                  onClick={() => setColors(colors.filter((_, j) => j !== i))}
+                  className="px-2"
+                  aria-label={`Move ${r.label || "value"} up`}
+                  disabled={i === 0}
+                  onClick={() => move(i, -1)}
+                >
+                  <ArrowUp className="size-4" />
+                </Btn>
+                <Btn
+                  variant="ghost"
+                  className="px-2"
+                  aria-label={`Move ${r.label || "value"} down`}
+                  disabled={i === rows.length - 1}
+                  onClick={() => move(i, 1)}
+                >
+                  <ArrowDown className="size-4" />
+                </Btn>
+                <Btn
+                  variant="ghost"
+                  className="px-2"
+                  aria-label={`Remove ${r.label || "value"}`}
+                  onClick={() => setRows(rows.filter((_, j) => j !== i))}
                 >
                   <Trash2 className="size-4" />
                 </Btn>
-              </div>
-            ))}
-            {f("values") && <p className="text-xs text-danger">{f("values")}</p>}
-            <Btn variant="outline" onClick={() => setColors([...colors, { value: "", label: "", hex: "#c9a96e" }])}>
-              Add color
-            </Btn>
-          </div>
-        ) : (
-          <TextArea
-            className="mt-4"
-            label="Values (one per line)"
-            rows={8}
-            value={valuesText}
-            error={f("values")}
-            onChange={(e) => setValuesText(e.target.value)}
-          />
-        )}
-        {isVariant && (
-          <p className="mt-3 text-xs text-taupe-strong">
-            These are suggestions for new variants. Products already saved keep the size or color they have.
-          </p>
-        )}
+              </span>
+            </li>
+          ))}
+        </ul>
+        <p className="mt-3 text-xs text-taupe-strong">Press Enter to add the next one.</p>
       </Panel>
       <Actions
         what="attribute"
         pending={save.pending}
         onSave={() =>
           save.run(
-            { ...v, values },
-            (r) => r.ok && !id && r.data && router.replace(`/admin/catalog/attributes/${r.data.id}`),
+            { ...v, kind: initial.kind, position: initial.position, values },
+            (r) => r.ok && !id && r.data && (onCreated(), router.replace(`${path}/${r.data.id}`)),
           )
         }
-        onDelete={
-          id && !isVariant ? () => del.run(id, (r) => r.ok && router.replace("/admin/catalog/attributes")) : undefined
-        }
+        onDelete={id && !isColor ? () => del.run(id, (r) => r.ok && router.replace(path)) : undefined}
         deleting={del.pending}
       />
     </div>
   );
-}
+});
 
-export function CollectionForm({
+export const CollectionForm = freshAfterCreate(function CollectionForm({
   id,
   initial,
+  onCreated,
 }: {
+  onCreated: () => void;
   id: string | null;
   initial: WithImages<Required<CollectionInput>, "banner">;
 }) {
@@ -473,7 +569,7 @@ export function CollectionForm({
         onSave={() =>
           save.run(
             { ...v, products },
-            (r) => r.ok && !id && r.data && router.replace(`/admin/catalog/collections/${r.data.id}`),
+            (r) => r.ok && !id && r.data && (onCreated(), router.replace(`/admin/catalog/collections/${r.data.id}`)),
           )
         }
         onDelete={id ? () => del.run(id, (r) => r.ok && router.replace("/admin/catalog/collections")) : undefined}
@@ -481,4 +577,4 @@ export function CollectionForm({
       />
     </div>
   );
-}
+});

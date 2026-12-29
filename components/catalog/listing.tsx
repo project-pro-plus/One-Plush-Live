@@ -8,7 +8,7 @@ import { Pagination } from "@/components/catalog/pagination";
 import { ClearFiltersButton } from "@/components/catalog/clear-filters";
 import { Button } from "@/components/ui/button";
 import { activeCount, parseFilters, type Scope } from "@/lib/catalog/filters";
-import { getListing } from "@/lib/catalog/queries";
+import { getFilterAttributes, getListing } from "@/lib/catalog/queries";
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
@@ -49,7 +49,7 @@ async function ListingResults({
 }) {
   const [scope, sp, lcp] = await Promise.all([scopeIn, searchParams, lcpFirst]);
   if (!scope) return null;
-  const filters = parseFilters(sp, { hasQuery: !!scope.q });
+  const filters = parseFilters(sp, { hasQuery: !!scope.q, attrKeys: (await getFilterAttributes()).map((a) => a.key) });
   const result = await getListing(scope, filters);
   const filtered = activeCount(filters) > 0;
 

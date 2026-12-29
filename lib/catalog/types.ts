@@ -46,7 +46,8 @@ export type CardProduct = {
 
 export type PdpVariant = CardVariant & {
   color: { name: string; hex: string | null } | null;
-  size: string | null;
+  /** Its choice for each variant type of the product, the color included. */
+  options: { key: string; name: string; value: string }[];
   image: MediaAsset | null;
 };
 
@@ -58,7 +59,8 @@ export type ProductDetail = Omit<CardProduct, "defaultVariant"> & {
   ingredients: string;
   benefits: string[];
   tags: string[];
-  attributes: { skinTypes: string[]; concerns: string[]; finish: string[]; preferences: string[] };
+  /** Filter attributes this product has values for: "Skin type" → ["Dry", "Sensitive"]. */
+  facts: { name: string; values: string[] }[];
   images: MediaAsset[];
   videoUrl: string | null;
   variants: PdpVariant[];
@@ -102,9 +104,7 @@ export type CategoryNode = {
 };
 
 export type FacetValue = { value: string; label: string; count: number };
-export type Facet = { key: FacetKey; label: string; values: FacetValue[] };
-
-export type FacetKey = "cat" | "brand" | "skin" | "concern" | "finish" | "pref" | "size" | "avail";
+export type Facet = { key: string; label: string; values: FacetValue[] };
 
 export type ListingResult = {
   products: CardProduct[];

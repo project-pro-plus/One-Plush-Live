@@ -58,6 +58,7 @@ async function InventoryPageContent({ searchParams }: PageProps<"/admin/inventor
         name?: string;
         color?: { name?: string };
         size?: string;
+        options?: { key: string; value: string }[];
         stock: number;
         reserved: number;
         active: boolean;

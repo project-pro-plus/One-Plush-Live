@@ -1,7 +1,15 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useId, useState, useTransition, type ComponentProps, type ReactNode } from "react";
+import {
+  useEffect,
+  useId,
+  useState,
+  useTransition,
+  type ComponentProps,
+  type ComponentType,
+  type ReactNode,
+} from "react";
 import { AlertCircle, CheckCircle2, Loader2 } from "lucide-react";
 import { cn } from "cn";
 import { control } from "@/components/admin/ui-classes";
@@ -177,6 +185,17 @@ export function ConfirmBtn({
   ...props
 }: { question: string; onConfirm: () => void } & Omit<ComponentProps<typeof Btn>, "onClick">) {
   return <Btn {...props} onClick={() => window.confirm(question) && onConfirm()} />;
+}
+
+/**
+ * Next keeps the page you left in memory, so a "new" form would open again with what was typed
+ * for the last one. The form calls `onCreated` once it has saved a new record, which empties it.
+ */
+export function freshAfterCreate<P extends { onCreated: () => void }>(Form: ComponentType<P>) {
+  return function FreshForm(props: Omit<P, "onCreated">) {
+    const [n, setN] = useState(0);
+    return <Form key={n} {...({ ...props, onCreated: () => setN((x) => x + 1) } as P)} />;
+  };
 }
 
 /** One line per item, for lists like benefits and tags. */

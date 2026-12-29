@@ -13,6 +13,7 @@ import { openOverlay } from "@/lib/store/ui";
 import { toggleWishlist, useWishlist } from "@/lib/store/wishlist";
 import type { ProductArtSpec } from "@/lib/catalog/art";
 import type { MediaAsset } from "@/lib/media/url";
+import { COLOR_KEY, pickVariant } from "@/lib/catalog/variant-types";
 import type { PdpVariant } from "@/lib/catalog/types";
 import { SaleTimer } from "@/components/product/sale-timer";
 import { StockAlert } from "@/components/product/stock-alert";
@@ -40,20 +41,13 @@ export function BuyBox(p: Props) {
   const router = useRouter();
   const saved = useWishlist().includes(p.slug);
 
-  const colors = p.variants.filter((v) => v.color);
-  const sizes = [...new Set(p.variants.map((v) => v.size).filter((s): s is string => !!s))];
+  // Not every variant has to have every type, so they are collected from all of them.
+  const types = p.variants.flatMap((v) => v.options).filter((o, i, all) => all.findIndex((x) => x.key === o.key) === i);
   const preorder = p.availability === "preorder";
   const soldOut = !preorder && variant.available <= 0;
   const maxQty = preorder ? MAX_QTY : Math.max(1, Math.min(MAX_QTY, variant.available));
   const off = percentOff(variant.priceCents, variant.compareAtCents);
 
-  /** Picking a size keeps the current color when that combination exists. */
-  function pickSize(size: string) {
-    const match =
-      p.variants.find((v) => v.size === size && v.color?.name === variant.color?.name) ??
-      p.variants.find((v) => v.size === size);
-    if (match) choose(match.id);
-  }
   function choose(id: string) {
     select(id);
     setQty(1);
@@ -104,35 +98,43 @@ export function BuyBox(p: Props) {
         )}
       </div>
 
-      {/* Colors */}
-      {colors.length > 0 && (
-        <fieldset>
-          <legend className="text-xs tracking-[0.14em] uppercase">
-            Color: <span className="tracking-normal text-taupe-strong normal-case">{variant.color?.name}</span>
-          </legend>
-          <div className="mt-3 flex flex-wrap gap-2.5">
-            {colors
-              .filter((v, i, arr) => arr.findIndex((x) => x.color!.name === v.color!.name) === i)
-              .map((v) => {
-                const active = v.color!.name === variant.color?.name;
-                const out = !preorder && v.available <= 0;
-                return (
+      {/* Choices: swatches for the color, buttons for everything else */}
+      {types.map((t) => {
+        const isColor = t.key === COLOR_KEY;
+        const chosen = variant.options.find((o) => o.key === t.key)?.value;
+        const values = [
+          ...new Set(p.variants.flatMap((v) => v.options.filter((o) => o.key === t.key).map((o) => o.value))),
+        ];
+        if (!isColor && values.length < 2) return null;
+        return (
+          <fieldset key={t.key}>
+            <legend className="text-xs tracking-[0.14em] uppercase">
+              {t.name}
+              {isColor && (
+                <>
+                  : <span className="tracking-normal text-taupe-strong normal-case">{chosen}</span>
+                </>
+              )}
+            </legend>
+            <div className={cn("mt-3 flex flex-wrap", isColor ? "gap-2.5" : "gap-2")}>
+              {values.map((value) => {
+                const active = chosen === value;
+                const { variant: v, exact } = pickVariant(p.variants, variant, t.key, value);
+                if (!v) return null;
+                const out = !preorder && ((!isColor && !exact) || v.available <= 0);
+                return isColor ? (
                   <button
-                    key={v.id}
+                    key={value}
                     type="button"
-                    onClick={() =>
-                      choose(
-                        (p.variants.find((x) => x.color?.name === v.color!.name && x.size === variant.size) ?? v).id,
-                      )
-                    }
+                    onClick={() => choose(v.id)}
                     aria-pressed={active}
-                    aria-label={`${v.color!.name}${out ? " (sold out)" : ""}`}
-                    title={v.color!.name}
+                    aria-label={`${value}${out ? " (sold out)" : ""}`}
+                    title={value}
                     className={cn(
                       "relative size-10 rounded-full ring-offset-2 ring-offset-cream transition",
                       active ? "ring-1 ring-ink" : "ring-1 ring-ink/10 hover:ring-ink/40",
                     )}
-                    style={{ background: v.color!.hex ?? "#d9c7b8" }}
+                    style={{ background: v.color?.hex ?? "#d9c7b8" }}
                   >
                     {out && (
                       <span
@@ -141,40 +143,26 @@ export function BuyBox(p: Props) {
                       />
                     )}
                   </button>
+                ) : (
+                  <button
+                    key={value}
+                    type="button"
+                    onClick={() => choose(v.id)}
+                    aria-pressed={active}
+                    className={cn(
+                      "min-h-11 min-w-16 border px-4 text-sm transition-colors",
+                      active ? "border-ink bg-ink text-cream" : "border-line hover:border-ink",
+                      out && !active && "text-taupe line-through",
+                    )}
+                  >
+                    {value}
+                  </button>
                 );
               })}
-          </div>
-        </fieldset>
-      )}
-
-      {/* Sizes */}
-      {sizes.length > 1 && (
-        <fieldset>
-          <legend className="text-xs tracking-[0.14em] uppercase">Size</legend>
-          <div className="mt-3 flex flex-wrap gap-2">
-            {sizes.map((size) => {
-              const v = p.variants.find((x) => x.size === size && x.color?.name === variant.color?.name);
-              const out = !preorder && (!v || v.available <= 0);
-              const active = variant.size === size;
-              return (
-                <button
-                  key={size}
-                  type="button"
-                  onClick={() => pickSize(size)}
-                  aria-pressed={active}
-                  className={cn(
-                    "min-h-11 min-w-16 border px-4 text-sm transition-colors",
-                    active ? "border-ink bg-ink text-cream" : "border-line hover:border-ink",
-                    out && !active && "text-taupe line-through",
-                  )}
-                >
-                  {size}
-                </button>
-              );
-            })}
-          </div>
-        </fieldset>
-      )}
+            </div>
+          </fieldset>
+        );
+      })}
 
       {/* Stock + dispatch */}
       <div className="space-y-1.5 text-sm" aria-live="polite">

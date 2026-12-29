@@ -11,14 +11,22 @@ import { mkdir, writeFile } from "node:fs/promises";
 import mongoose from "mongoose";
 import { BSON, type AnyBulkWriteOperation, type Document } from "mongodb";
 import { slugify } from "@/lib/admin/fields";
-import { baseFrom, hasColor, type Color, type VariantBase } from "@/lib/catalog/variant-base";
+import { baseFrom, hasColor, type Color, type StoredPrice } from "@/lib/catalog/variant-base";
 import { dbName } from "@/lib/config/app";
 
 const APPLY = process.argv.includes("--apply");
 const CLEANUP = process.argv.includes("--cleanup");
 const OLD_VARIANT = ["shade", "barcode", "weightGrams", "lowStockThreshold"] as const;
 
-type OldVariant = VariantBase & { _id: unknown; sku: string; active?: boolean; isDefault?: boolean; shade?: Color };
+type OldVariant = StoredPrice & {
+  size?: string | null;
+  color?: Color | null;
+  _id: unknown;
+  sku: string;
+  active?: boolean;
+  isDefault?: boolean;
+  shade?: Color;
+};
 
 /** A shade with only a swatch (no name) takes the variant's name as its color name. */
 function colorOf(v: OldVariant & { name?: string }): Color | undefined {
@@ -93,7 +101,7 @@ async function main() {
   if (CLEANUP) {
     if (attributes.some((a) => "filterable" in a))
       attrOps.push({ updateMany: { filter: {}, update: { $unset: { filterable: "" } } } });
-  } else {
+  } else if (!attributes.some((a) => a.kind === "variant")) {
     for (const a of attributes)
       if (!a.kind)
         attrOps.push({

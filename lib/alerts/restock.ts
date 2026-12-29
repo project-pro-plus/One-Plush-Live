@@ -13,6 +13,7 @@ type V = {
   name?: string | null;
   color?: { name?: string | null } | null;
   size?: string | null;
+  options?: { key: string; value: string }[] | null;
   priceCents: number;
   stock: number;
   reserved: number;

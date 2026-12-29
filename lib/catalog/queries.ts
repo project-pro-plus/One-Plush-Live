@@ -5,10 +5,12 @@ import { connectDb, isDbConfigured } from "@/lib/db/connect";
 import { Attribute, Brand, Category, DeliveryZone, Product, ProductCollection, Review } from "@/models";
 import { toAsset as asset, type ImageRef } from "@/lib/media/ref";
 import { artFor } from "@/lib/catalog/art";
-import { PAGE_SIZE, humanize, type Filters, type Scope } from "@/lib/catalog/filters";
+import { PAGE_SIZE, chosen, humanize, type Filters, type Scope } from "@/lib/catalog/filters";
+import { filterValue, filterValuesOf, valuesFor, type FilterAttribute } from "@/lib/catalog/filter-values";
 import { searchProductIds } from "@/lib/catalog/search";
 import { TAGS } from "@/lib/catalog/tags";
 import { variantLabel } from "@/lib/catalog/variant-base";
+import { typeName, typesOf, valuesOf } from "@/lib/catalog/variant-types";
 import { richOrPlain } from "@/lib/admin/html";
 import { salePrice, type PromoRule } from "@/lib/cart/promotions";
 import { getSaleRules } from "@/lib/promotions/rules";
@@ -21,7 +23,6 @@ import type {
   Crumb,
   DeliveryZoneInfo,
   Facet,
-  FacetKey,
   ListingResult,
   PdpVariant,
   ProductDetail,
@@ -46,6 +47,7 @@ type LeanVariant = {
   name?: string | null;
   color?: { name?: string | null; hex?: string | null } | null;
   size?: string | null;
+  options?: { key: string; value: string }[] | null;
   priceCents: number;
   compareAtCents?: number | null;
   stock: number;
@@ -267,26 +269,34 @@ export async function allCategoryPaths(): Promise<string[]> {
   return out;
 }
 
-async function attributeLabels(): Promise<Record<string, Record<string, string>>> {
+/** Every filter attribute with its values, in the order set in the admin. */
+export async function getFilterAttributes(): Promise<FilterAttribute[]> {
+  "use cache";
+  cacheTag(TAGS.attributes);
+  cacheLife("days");
+  if (!isDbConfigured()) return [];
+  await connectDb();
+  const attrs = await Attribute.find({ kind: "filter" }).sort({ position: 1, name: 1 }).lean();
+  return attrs.map((a) => ({
+    key: a.key,
+    name: a.name,
+    values: a.values.map((v) => ({ value: v.value, label: v.label })),
+  }));
+}
+
+/** Shopper-facing names of the variant types: "Size (ml)" reads "Size", as the value already says ml. */
+async function variantTypeNames(): Promise<Record<string, string>> {
   "use cache";
   cacheTag(TAGS.attributes);
   cacheLife("days");
   if (!isDbConfigured()) return {};
   await connectDb();
-  const attrs = await Attribute.find({}).lean();
-  return Object.fromEntries(attrs.map((a) => [a.key, Object.fromEntries(a.values.map((v) => [v.value, v.label]))]));
+  const attrs = await Attribute.find({ kind: "variant" }).select("key name").lean();
+  return Object.fromEntries(attrs.map((a) => [a.key, a.name]));
 }
+const shortName = (name: string) => name.replace(/\s*\([^)]*\)\s*$/, "") || name;
 
 /* ───────────────────────────── listing ───────────────────────────── */
-
-const FIELD: Record<Exclude<FacetKey, "cat" | "brand">, string> = {
-  skin: "attributes.skinTypes",
-  concern: "attributes.concerns",
-  finish: "attributes.finish",
-  pref: "attributes.preferences",
-  size: "variants.size",
-  avail: "availability",
-};
 
 const SORT_STAGE: Record<string, Record<string, 1 | -1>> = {
   featured: { "flags.featured": -1, "flags.bestSeller": -1, salesCount: -1, publishedAt: -1, _id: 1 },
@@ -315,7 +325,7 @@ const EMPTY: ListingResult = {
  */
 export async function getListing(scope: Scope, f: Filters): Promise<ListingResult> {
   "use cache";
-  cacheTag(TAGS.products);
+  cacheTag(TAGS.products, TAGS.attributes);
   cacheLife("hours");
   if (!isDbConfigured()) return EMPTY;
   await connectDb();
@@ -349,15 +359,16 @@ export async function getListing(scope: Scope, f: Filters): Promise<ListingResul
 
   // ── Refinements (from the URL, already whitelisted by parseFilters) ──
   const catPaths = f.cat.map((s) => (scope.categoryPath ? `${scope.categoryPath}/${s}` : s));
-  const parts: Partial<Record<FacetKey | "sale" | "rating" | "price", Record<string, unknown>>> = {};
+  const parts: Record<string, Record<string, unknown>> = {};
   if (catPaths.length) parts.cat = { categoryPaths: { $in: catPaths } };
   if (f.brand.length) {
     const ids = f.brand.map((s) => brandIds.get(s)).filter(Boolean) as string[];
     parts.brand = { brand: { $in: ids.map((id) => new Types.ObjectId(id)) } };
   }
-  for (const k of Object.keys(FIELD) as (keyof typeof FIELD)[]) {
-    if (f[k].length) parts[k] = { [FIELD[k]]: { $in: f[k] } };
-  }
+  if (f.size.length) parts.size = { "variants.size": { $in: f.size } };
+  if (f.avail.length) parts.avail = { availability: { $in: f.avail } };
+  for (const [key, values] of Object.entries(f.attrs))
+    if (values.length) parts[key] = { filterValues: { $in: values.map((v) => filterValue(key, v)) } };
   if (f.sale) parts.sale = { onSale: true };
   if (f.rating) parts.rating = { "rating.average": { $gte: f.rating } };
   if (f.min != null || f.max != null) {
@@ -366,7 +377,7 @@ export async function getListing(scope: Scope, f: Filters): Promise<ListingResul
     if (f.max != null) range.$lte = f.max * 100;
     parts.price = { priceFromCents: range };
   }
-  const except = (k?: FacetKey | "sale" | "rating") => ({
+  const except = (k?: string) => ({
     $and: [
       base,
       ...Object.entries(parts)
@@ -377,11 +388,6 @@ export async function getListing(scope: Scope, f: Filters): Promise<ListingResul
 
   // Facet groupers. Category facet: sub-categories on a category page, top level elsewhere.
   const catDepth = scope.categoryPath ? scope.categoryPath.split("/").length + 1 : 1;
-  const group = (field: string): PipelineStage.FacetPipelineStage[] => [
-    { $unwind: `$${field}` },
-    { $group: { _id: { v: `$${field}`, p: "$_id" } } },
-    { $group: { _id: "$_id.v", count: { $sum: 1 } } },
-  ];
   const facetPipelines: Record<string, PipelineStage.FacetPipelineStage[]> = {
     cat: [
       { $match: except("cat") },
@@ -395,6 +401,7 @@ export async function getListing(scope: Scope, f: Filters): Promise<ListingResul
       { $group: { _id: "$categoryPaths", count: { $sum: 1 } } },
     ],
     brand: [{ $match: except("brand") }, { $group: { _id: "$brand", count: { $sum: 1 } } }],
+    avail: [{ $match: except("avail") }, { $group: { _id: "$availability", count: { $sum: 1 } } }],
     size: [
       { $match: except("size") },
       { $unwind: "$variants" },
@@ -403,8 +410,15 @@ export async function getListing(scope: Scope, f: Filters): Promise<ListingResul
       { $group: { _id: "$_id.v", count: { $sum: 1 } } },
     ],
   };
-  for (const k of ["skin", "concern", "finish", "pref", "avail"] as const) {
-    facetPipelines[k] = [{ $match: except(k) }, ...group(FIELD[k])];
+  const attributes = await getFilterAttributes();
+  for (const { key } of attributes) {
+    facetPipelines[key] = [
+      { $match: except(key) },
+      { $unwind: "$filterValues" },
+      { $match: { filterValues: { $regex: `^${escapeRegex(key)}:` } } },
+      { $group: { _id: { v: "$filterValues", p: "$_id" } } },
+      { $group: { _id: "$_id.v", count: { $sum: 1 } } },
+    ];
   }
 
   const sortKey = f.sort === "relevance" && !searchIds ? "featured" : f.sort;
@@ -437,38 +451,49 @@ export async function getListing(scope: Scope, f: Filters): Promise<ListingResul
   ]);
 
   const total = out.total[0]?.n ?? 0;
-  const labels = await attributeLabels();
   const tree = await getCategoryTree();
   const catNames = new Map<string, string>();
   const walk = (nodes: CategoryNode[]) => nodes.forEach((c) => (catNames.set(c.path, c.name), walk(c.children)));
   walk(tree);
   const brandNames = new Map((await getBrands()).map((b) => [b.slug, b.name]));
 
-  const facetDefs: { key: FacetKey; label: string; label2?: (v: string) => string; value?: (id: string) => string }[] =
-    [
-      {
-        key: "cat",
-        label: "Category",
-        value: (p) => p.split("/").pop()!,
-        label2: (p) => catNames.get(p) ?? humanize(p.split("/").pop()!),
-      },
-      {
-        key: "brand",
-        label: "Brand",
-        value: (id) => brandSlugs.get(id) ?? "",
-        label2: (id) => brandNames.get(brandSlugs.get(id) ?? "") ?? "",
-      },
-      { key: "skin", label: "Skin type", label2: (v) => labels["skin-type"]?.[v] ?? humanize(v) },
-      { key: "concern", label: "Concern", label2: (v) => labels.concern?.[v] ?? humanize(v) },
-      { key: "finish", label: "Finish", label2: (v) => labels.finish?.[v] ?? humanize(v) },
-      { key: "pref", label: "Preferences", label2: (v) => labels.preference?.[v] ?? humanize(v) },
-      { key: "size", label: "Size", label2: (v) => v },
-      {
-        key: "avail",
-        label: "Availability",
-        label2: (v) => (v === "preorder" ? "Pre-order" : "Ready to dispatch"),
-      },
-    ];
+  const facetDefs: {
+    key: string;
+    label: string;
+    label2?: (v: string) => string;
+    value?: (id: string) => string;
+    /** Values in the order to show them; otherwise alphabetical. */
+    order?: string[];
+  }[] = [
+    {
+      key: "cat",
+      label: "Category",
+      value: (p) => p.split("/").pop()!,
+      label2: (p) => catNames.get(p) ?? humanize(p.split("/").pop()!),
+    },
+    {
+      key: "brand",
+      label: "Brand",
+      value: (id) => brandSlugs.get(id) ?? "",
+      label2: (id) => brandNames.get(brandSlugs.get(id) ?? "") ?? "",
+    },
+    ...attributes.map((a) => {
+      const bare = (v: string) => v.slice(a.key.length + 1);
+      return {
+        key: a.key,
+        label: a.name,
+        value: bare,
+        label2: (v: string) => a.values.find((x) => x.value === bare(v))?.label ?? humanize(bare(v)),
+        order: a.values.map((x) => x.value),
+      };
+    }),
+    { key: "size", label: "Size", label2: (v) => v },
+    {
+      key: "avail",
+      label: "Availability",
+      label2: (v) => (v === "preorder" ? "Pre-order" : "Ready to dispatch"),
+    },
+  ];
 
   const facets: Facet[] = [];
   for (const d of facetDefs) {
@@ -480,13 +505,22 @@ export async function getListing(scope: Scope, f: Filters): Promise<ListingResul
         return { value: d.value ? d.value(id) : id, label: d.label2 ? d.label2(id) : id, count: r.count };
       })
       .filter((v) => v.value && v.label)
-      .sort((a, b) => (d.key === "size" ? b.count - a.count : a.label.localeCompare(b.label)))
+      .sort((a, b) => {
+        if (d.key === "size") return b.count - a.count;
+        const at = (v: string) => (d.order?.includes(v) ? d.order.indexOf(v) : Infinity);
+        return d.order && at(a.value) !== at(b.value) ? at(a.value) - at(b.value) : a.label.localeCompare(b.label);
+      })
       .slice(0, d.key === "size" ? 12 : 40);
     // Keep already-selected values visible even if their count dropped to 0.
-    for (const sel of f[d.key]) {
-      if (!values.some((v) => v.value === sel)) values.push({ value: sel, label: humanize(sel), count: 0 });
+    for (const sel of chosen(f, d.key)) {
+      if (!values.some((v) => v.value === sel))
+        values.push({
+          value: sel,
+          label: d.order && d.label2 ? d.label2(filterValue(d.key, sel)) : humanize(sel),
+          count: 0,
+        });
     }
-    if (values.length > 1 || f[d.key].length) facets.push({ key: d.key, label: d.label, values });
+    if (values.length > 1 || chosen(f, d.key).length) facets.push({ key: d.key, label: d.label, values });
   }
 
   const p = out.price[0];
@@ -592,7 +626,7 @@ export async function getCardsBySlugs(slugs: string[]): Promise<CardProduct[]> {
 
 export async function getProduct(slug: string): Promise<ProductDetail | null> {
   "use cache";
-  cacheTag(TAGS.products, TAGS.product(slug));
+  cacheTag(TAGS.products, TAGS.product(slug), TAGS.attributes);
   cacheLife("hours");
   if (!isDbConfigured()) return null;
   await connectDb();
@@ -616,16 +650,21 @@ export async function getProduct(slug: string): Promise<ProductDetail | null> {
         }),
       )
       .find(Boolean)?.rule ?? null;
+  const types = typesOf(p);
+  const names = await variantTypeNames();
   const variants: PdpVariant[] = activeVariants(lp).map((v) => {
+    const values = valuesOf(v, types);
     return {
       ...cardVariant(v),
       color: v.color?.name ? { name: v.color.name, hex: v.color.hex ?? null } : null,
-      size: v.size ?? null,
+      options: types.flatMap((key) =>
+        values[key] ? [{ key, name: shortName(names[key] ?? typeName(key)), value: values[key] }] : [],
+      ),
       image: asset(v.image),
     };
   });
   const cat = await getCategory(card.categoryPath);
-  const attrs = (p.attributes ?? {}) as Partial<ProductDetail["attributes"]>;
+  const filterValues = filterValuesOf(p);
   const { defaultVariant, ...rest } = card;
   return {
     ...rest,
@@ -642,12 +681,11 @@ export async function getProduct(slug: string): Promise<ProductDetail | null> {
     ingredients: p.ingredients ?? "",
     benefits: p.benefits ?? [],
     tags: p.tags ?? [],
-    attributes: {
-      skinTypes: attrs.skinTypes ?? [],
-      concerns: attrs.concerns ?? [],
-      finish: attrs.finish ?? [],
-      preferences: attrs.preferences ?? [],
-    },
+    facts: (await getFilterAttributes()).flatMap((a) => {
+      const own = valuesFor(filterValues, a.key);
+      const values = a.values.filter((x) => own.includes(x.value)).map((x) => x.label);
+      return values.length ? [{ name: a.name, values }] : [];
+    }),
     images: (p.images ?? []).map((i) => asset(i as ImageRef)).filter((a): a is MediaAsset => !!a),
     videoUrl: safeVideoUrl(p.videoUrl),
     variants,

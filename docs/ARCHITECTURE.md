@@ -25,7 +25,7 @@ app/
 ├─ admin/
 │  ├─ (gate)/                    login, verify, change-password, invite
 │  ├─ (panel)/                   dashboard, orders (+new), payments, products, inventory (+history), catalog
-│  │                             (brands, categories, attributes, collections), promotions (+codes, report),
+│  │                             (brands, categories, filter + variant attributes, collections), promotions (+codes, report),
 │  │                             content (banners, home, journal, navigation, pages), reviews, customers,
 │  │                             reports, delivery, settings, staff, audit, notifications
 │  └─ print/                     [kind] (bulk invoices / packing / labels) · invoice/[orderId]

@@ -10,6 +10,7 @@ import {
   slugField,
   text,
 } from "@/lib/admin/fields";
+import { COLOR_KEY } from "@/lib/catalog/variant-types";
 import { VIDEO_KEY } from "@/lib/media/video";
 
 /** Product form (client-safe). Prices are typed in rupees and stored in cents. */
@@ -22,7 +23,6 @@ const hexField = z
   .trim()
   .regex(/^(#[0-9a-fA-F]{6})?$/, "Use a color like #b4545a")
   .default("");
-const slugList = z.array(slugField).max(20).default([]);
 
 export const variantInput = z.strictObject({
   id: objectId.nullable().default(null),
@@ -32,11 +32,11 @@ export const variantInput = z.strictObject({
     .toUpperCase()
     .regex(/^[A-Z0-9][A-Z0-9._-]{1,39}$/, "Letters, numbers, - . _ (2–40)"),
   name: text(80).default(""),
-  /** Empty price, sale price, size and color are inherited from the product. */
+  /** Empty price and sale price are inherited from the product. */
   price: optionalPrice.default(null),
   sale: optionalPrice.default(null),
-  size: text(30).default(""),
-  colorName: text(60).default(""),
+  /** Variant type key → value. */
+  options: z.record(slugField, text(60)).default({}),
   colorHex: hexField,
   cost: optionalRupees.default(null),
   stock: int(0, 1_000_000),
@@ -71,9 +71,11 @@ export const productInput = z
       .default(""),
     price,
     sale: optionalPrice.default(null),
-    size: text(30).default(""),
-    colorName: text(60).default(""),
-    colorHex: hexField,
+    variantTypes: z
+      .array(slugField)
+      .max(5, "Choose up to 5")
+      .refine((v) => new Set(v).size === v.length, "Each type can be used once")
+      .default([]),
     variants: z
       .array(variantInput)
       .min(1, "Add at least one variant")
@@ -81,9 +83,15 @@ export const productInput = z
       .refine((v) => new Set(v.map((x) => x.sku)).size === v.length, "Each variant needs its own SKU"),
     availability: z.enum(["ready", "preorder"]),
     preOrderEtaDays: optionalInt(1, 120).default(null),
-    attributes: z
-      .strictObject({ skinTypes: slugList, concerns: slugList, finish: slugList, preferences: slugList })
-      .default({ skinTypes: [], concerns: [], finish: [], preferences: [] }),
+    filterValues: z
+      .array(
+        z
+          .string()
+          .max(170)
+          .regex(/^[a-z0-9-]+:[a-z0-9-]+$/),
+      )
+      .max(200)
+      .default([]),
     flags: z
       .strictObject({ featured: z.boolean(), bestSeller: z.boolean(), newArrival: z.boolean() })
       .default({ featured: false, bestSeller: false, newArrival: false }),
@@ -98,14 +106,23 @@ export const productInput = z
     const issue = (path: (string | number)[], message: string) => ctx.addIssue({ code: "custom", path, message });
     const lower = "Must be lower than the price";
     if (p.sale != null && p.sale >= p.price) issue(["sale"], lower);
-    if (p.colorHex && !p.colorName) issue(["colorName"], "Give the color a name");
     const seen = new Set<string>();
     p.variants.forEach((v, i) => {
       if (v.sale != null && v.sale >= (v.price ?? p.price)) issue(["variants", i, "sale"], lower);
-      if (v.colorHex && !v.colorName) issue(["variants", i, "colorName"], "Give the color a name");
-      if (!v.active) return;
-      const choice = `${v.size || p.size}|${v.colorName || p.colorName}`.toLowerCase();
-      if (seen.has(choice)) issue(["variants", i, "size"], "Another variant has the same size and color");
+      const values = p.variantTypes.map((key) => v.options[key] ?? "");
+      p.variantTypes.forEach((key, k) => {
+        const at = ["variants", i, "options", key];
+        if (key === COLOR_KEY && v.colorHex && !values[k]) issue(at, "Give the color a name");
+        else if (v.active && !values[k]) issue(at, "Choose or type a value");
+        else if (key !== COLOR_KEY && values[k].length > 30) issue(at, "Use 30 characters at most");
+      });
+      if (!v.active || values.some((x) => !x)) return;
+      const choice = JSON.stringify(values).toLowerCase();
+      if (seen.has(choice)) {
+        if (p.variantTypes.length)
+          issue(["variants", i, "options", p.variantTypes[0]], "Another variant has the same choices");
+        else issue(["variantTypes"], "Choose what the variants differ in");
+      }
       seen.add(choice);
     });
   });

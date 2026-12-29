@@ -17,7 +17,9 @@ export async function scopeOptions(): Promise<ScopeOptions> {
     categoryOptions(),
     Product.find({ status: trusted({ $ne: "archived" }) })
       .sort({ brandName: 1, title: 1 })
-      .select("title brandName variants._id variants.name variants.color variants.size variants.active")
+      .select(
+        "title brandName variants._id variants.name variants.color variants.size variants.options variants.active",
+      )
       .limit(3000)
       .lean(),
   ]);

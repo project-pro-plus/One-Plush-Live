@@ -5,7 +5,6 @@
  * pattern and are capped in number and length, so nothing from the URL reaches a
  * database query unchecked.
  */
-import type { FacetKey } from "@/lib/catalog/types";
 
 export const PAGE_SIZE = 24;
 
@@ -25,10 +24,8 @@ export type SortOrRelevance = Sort | "relevance";
 export type Filters = {
   cat: string[];
   brand: string[];
-  skin: string[];
-  concern: string[];
-  finish: string[];
-  pref: string[];
+  /** Filter attribute key → chosen values. The attributes come from the database. */
+  attrs: Record<string, string[]>;
   size: string[];
   avail: ("ready" | "preorder")[];
   sale: boolean;
@@ -82,7 +79,16 @@ function num(raw: Raw, key: string, lo: number, hi: number): number | null {
   return n >= lo && n <= hi ? n : null;
 }
 
-export function parseFilters(raw: Raw, opts: { hasQuery?: boolean } = {}): Filters {
+/** Names used in the address or the listing query for something else, so no filter attribute can take them. */
+export const RESERVED_KEYS: readonly string[] = [
+  ...["cat", "brand", "size", "avail", "sale", "rating", "min", "max", "sort", "page", "view", "q"],
+  ...["skin", "pref", "price", "total", "results"],
+];
+/** Links shared or saved in menus before December 2026 use these short names. */
+const OLD_NAMES: Record<string, string> = { "skin-type": "skin", preference: "pref" };
+
+/** `attrKeys`: the filter attributes in the database. Anything else in the address is ignored. */
+export function parseFilters(raw: Raw, opts: { hasQuery?: boolean; attrKeys?: string[] } = {}): Filters {
   const sortRaw = one(raw, "sort");
   const sort: SortOrRelevance =
     sortRaw && (Object.hasOwn(SORTS, sortRaw) || (sortRaw === "relevance" && opts.hasQuery))
@@ -96,10 +102,13 @@ export function parseFilters(raw: Raw, opts: { hasQuery?: boolean } = {}): Filte
   return {
     cat: list(raw, "cat", SLUG),
     brand: list(raw, "brand", SLUG),
-    skin: list(raw, "skin", SLUG),
-    concern: list(raw, "concern", SLUG),
-    finish: list(raw, "finish", SLUG),
-    pref: list(raw, "pref", SLUG),
+    attrs: Object.fromEntries(
+      (opts.attrKeys ?? []).flatMap((key) => {
+        const old = OLD_NAMES[key];
+        const values = list(raw, !(key in raw) && old ? old : key, SLUG);
+        return values.length ? [[key, values]] : [];
+      }),
+    ),
     size: list(raw, "size", SIZE),
     avail: list(raw, "avail", /^(ready|preorder)$/) as Filters["avail"],
     sale: one(raw, "sale") === "1",
@@ -112,13 +121,33 @@ export function parseFilters(raw: Raw, opts: { hasQuery?: boolean } = {}): Filte
   };
 }
 
-const MULTI: FacetKey[] = ["cat", "brand", "skin", "concern", "finish", "pref", "size", "avail"];
+const FIXED = ["cat", "brand", "size", "avail"] as const;
+const isFixed = (key: string): key is (typeof FIXED)[number] => (FIXED as readonly string[]).includes(key);
+
+/** Values chosen for a facet, whether it is a fixed one or a filter attribute. */
+export const chosen = (f: Filters, key: string): string[] => (isFixed(key) ? f[key] : (f.attrs[key] ?? []));
+/** The change that sets a facet's values. */
+export const choose = (f: Filters, key: string, values: string[]): Partial<Filters> =>
+  isFixed(key) ? { [key]: values } : { attrs: { ...f.attrs, [key]: values } };
+/** The change that removes every refinement. */
+export const NO_FILTERS: Partial<Filters> = {
+  cat: [],
+  brand: [],
+  attrs: {},
+  size: [],
+  avail: [],
+  sale: false,
+  rating: null,
+  min: null,
+  max: null,
+};
+const multi = (f: Filters) => ["cat", "brand", ...Object.keys(f.attrs).sort(), "size", "avail"];
 
 /** Canonical query string (stable order, defaults omitted) — also the cache key shape. */
 export function toSearchParams(f: Filters, opts: { q?: string; hasQuery?: boolean } = {}): URLSearchParams {
   const sp = new URLSearchParams();
   if (opts.q) sp.set("q", opts.q);
-  for (const k of MULTI) for (const v of [...f[k]].sort()) sp.append(k, v);
+  for (const k of multi(f)) for (const v of [...chosen(f, k)].sort()) sp.append(k, v);
   if (f.sale) sp.set("sale", "1");
   if (f.rating) sp.set("rating", String(f.rating));
   if (f.min != null) sp.set("min", String(f.min));
@@ -132,7 +161,7 @@ export function toSearchParams(f: Filters, opts: { q?: string; hasQuery?: boolea
 /** Number of active refinements (for the "Filters (3)" button). */
 export function activeCount(f: Filters): number {
   return (
-    MULTI.reduce((n, k) => n + f[k].length, 0) +
+    multi(f).reduce((n, k) => n + chosen(f, k).length, 0) +
     (f.sale ? 1 : 0) +
     (f.rating ? 1 : 0) +
     (f.min != null || f.max != null ? 1 : 0)

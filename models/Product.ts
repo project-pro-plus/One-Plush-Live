@@ -13,7 +13,15 @@ const variantSchema = new Schema(
       name: { type: String, trim: true, maxlength: 60 },
       hex: { type: String, match: /^#[0-9a-fA-F]{6}$/ },
     },
-    size: { type: String, trim: true, maxlength: 30 }, // "50 ml"
+    /** One value per variant type of the product, except the color (lib/catalog/variant-types.ts). */
+    options: [
+      {
+        _id: false,
+        key: { type: String, required: true, maxlength: 80 }, // "size-ml"
+        value: { type: String, required: true, trim: true, maxlength: 30 }, // "50 ml"
+      },
+    ],
+    size: { type: String, trim: true, maxlength: 30 }, // the first size option, for filters and cards
     priceCents: cents(),
     compareAtCents: cents(false),
     costCents: { ...cents(false), select: false }, // profit reports only
@@ -58,16 +66,13 @@ const productSchema = new Schema(
     },
     videoUrl: { type: String, maxlength: 500 }, // key in the media bucket: "videos/<hash>.mp4"
 
-    /** The product's own price, sale price, size and color, which variants inherit (lib/catalog/variant-base.ts). */
+    /** The product's own price and sale price, which variants inherit (lib/catalog/variant-base.ts). */
     base: {
       priceCents: cents(false),
       compareAtCents: cents(false),
-      size: { type: String, trim: true, maxlength: 30 },
-      color: {
-        name: { type: String, trim: true, maxlength: 60 },
-        hex: { type: String, match: /^#[0-9a-fA-F]{6}$/ },
-      },
     },
+    /** Keys of the variant types this product uses; unset on products saved before December 2026. */
+    variantTypes: { type: [String], default: undefined },
     variants: {
       type: [variantSchema],
       validate: [(v: unknown[]) => v.length >= 1 && v.length <= 60, "A product needs 1–60 variants"],
@@ -80,6 +85,9 @@ const productSchema = new Schema(
     availability: { type: String, enum: ["ready", "preorder"], default: "ready", index: true },
     preOrderEtaDays: { type: Number, min: 1, max: 120 },
 
+    /** "concern:dryness": values of the filter attributes (lib/catalog/filter-values.ts). */
+    filterValues: { type: [String], default: undefined, index: true },
+    /** Older products only; replaced by filterValues. */
     attributes: {
       skinTypes: [String],
       concerns: [String],

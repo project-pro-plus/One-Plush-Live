@@ -1,41 +1,19 @@
 import { Suspense } from "react";
+import { AttributeEdit } from "@/components/admin/attribute-pages";
 import { PageLoading } from "@/components/admin/ui";
-import { notFound } from "next/navigation";
-import { AttributeForm } from "@/components/admin/catalog-forms";
-import { PageHeader } from "@/components/admin/ui";
-import { idParam, openPage } from "@/lib/admin/load";
-import { Attribute } from "@/models";
 
-export const metadata = { title: "Attribute" };
+export const metadata = { title: "Filter attribute" };
 
-export default function AttributePage(props: PageProps<"/admin/catalog/attributes/[id]">) {
+type Props = PageProps<"/admin/catalog/attributes/[id]">;
+
+export default function FilterAttributePage(props: Props) {
   return (
     <Suspense fallback={<PageLoading />}>
-      <AttributePageContent {...props} />
+      <Content {...props} />
     </Suspense>
   );
 }
 
-async function AttributePageContent({ params }: PageProps<"/admin/catalog/attributes/[id]">) {
-  await openPage("catalog:edit");
-  const id = idParam((await params).id);
-  const a = id ? await Attribute.findById(id).lean() : null;
-  if (id && !a) notFound();
-  return (
-    <>
-      <PageHeader
-        title={a?.name ?? "New attribute"}
-        back={{ href: "/admin/catalog/attributes", label: "Attributes" }}
-      />
-      <AttributeForm
-        id={id}
-        initial={{
-          key: a?.key ?? "",
-          name: a?.name ?? "",
-          values: (a?.values ?? []).map((v) => ({ value: v.value, label: v.label, hex: v.hex ?? undefined })),
-          position: a?.position ?? 0,
-        }}
-      />
-    </>
-  );
+async function Content({ params }: Props) {
+  return <AttributeEdit kind="filter" param={(await params).id} />;
 }

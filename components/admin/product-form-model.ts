@@ -12,8 +12,8 @@ export type VariantForm = {
   /** Empty = the same as the product. */
   price: string;
   sale: string;
-  size: string;
-  colorName: string;
+  /** Variant type key → value. */
+  options: Record<string, string>;
   colorHex: string;
   cost: string;
   stock: string;
@@ -22,7 +22,6 @@ export type VariantForm = {
   active: boolean;
   reserved: number;
 };
-export type AttrKey = "skinTypes" | "concerns" | "finish" | "preferences";
 export type ProductForm = {
   title: string;
   slug: string;
@@ -38,13 +37,13 @@ export type ProductForm = {
   videoUrl: string;
   price: string;
   sale: string;
-  size: string;
-  colorName: string;
-  colorHex: string;
+  /** Keys of the variant types this product uses. */
+  variantTypes: string[];
   variants: VariantForm[];
   availability: "ready" | "preorder";
   preOrderEtaDays: string;
-  attributes: Record<AttrKey, string[]>;
+  /** "concern:dryness" (lib/catalog/filter-values.ts). */
+  filterValues: string[];
   flags: { featured: boolean; bestSeller: boolean; newArrival: boolean };
   status: "draft" | "active" | "archived";
   seo: SeoValue;
@@ -59,8 +58,7 @@ export const emptyVariant = (): VariantForm => ({
   name: "",
   price: "",
   sale: "",
-  size: "",
-  colorName: "",
+  options: {},
   colorHex: "",
   cost: "",
   stock: NEW_STOCK,

@@ -9,11 +9,13 @@ import { cleanHtml } from "@/lib/admin/html";
 import { bulkInput, productInput } from "@/lib/admin/product-schema";
 import type { AdminResult } from "@/lib/admin/types";
 import { TAGS } from "@/lib/catalog/tags";
-import { baseFrom, inheritPrice, toStored, type StoredPrice, type VariantBase } from "@/lib/catalog/variant-base";
+import { baseFrom, inheritPrice, toStored, type StoredPrice } from "@/lib/catalog/variant-base";
+import { filterValue } from "@/lib/catalog/filter-values";
+import { COLOR_KEY, syncImported, toOptions, typesOf, type VariantValues } from "@/lib/catalog/variant-types";
 import { connectDb } from "@/lib/db/connect";
 import { sendPriceDropAlerts, sendRestockAlerts } from "@/lib/alerts/restock";
 import { HttpError } from "@/lib/security/http";
-import { Brand, Category, InventoryLog, Order, Product } from "@/models";
+import { Attribute, Brand, Category, InventoryLog, Order, Product } from "@/models";
 import { after } from "next/server";
 
 type Variant = {
@@ -47,6 +49,13 @@ export async function saveProductAction(id: string | null, input: unknown): Prom
     const brand = await Brand.findById(d.brand).select("name").lean();
     if (!brand) return { ok: false, error: "Choose a brand.", fields: { brand: "Choose a brand" } };
     const categoryPaths = await categoryPathsFor(d.categories);
+    const known = await Attribute.find({ kind: "variant", key: trusted({ $in: d.variantTypes }) })
+      .select("key")
+      .lean();
+    // Only values that are still in the catalogue are kept.
+    const filters = await Attribute.find({ kind: "filter" }).select("key values.value").lean();
+    const allowed = new Set(filters.flatMap((a) => a.values.map((x) => filterValue(a.key, x.value))));
+    const filterValues = [...new Set(d.filterValues)].filter((x) => allowed.has(x));
     const conn = await connectDb();
     let saved: { id: string; slug: string; oldSlug?: string; restocked: string[]; cheaper: boolean } = {
       id: "",
@@ -62,6 +71,10 @@ export async function saveProductAction(id: string | null, input: unknown): Prom
       if (!doc) throw new HttpError(404, "That product no longer exists.");
       const before = id ? snapshot(doc.toObject()) : null;
       const old = new Map((doc.variants as unknown as Variant[]).map((v) => [String(v._id), v]));
+      // A type the product already uses stays usable even if it left the catalogue.
+      const used = id ? typesOf(doc as unknown as { variantTypes?: string[]; variants: VariantValues[] }) : [];
+      if (d.variantTypes.some((k) => !used.includes(k) && !known.some((a) => a.key === k)))
+        throw new HttpError(409, "One of the variant types no longer exists. Please reload.");
       const logs: Record<string, unknown>[] = [];
       const restocked: string[] = [];
       let cheaper = false;
@@ -75,12 +88,12 @@ export async function saveProductAction(id: string | null, input: unknown): Prom
           );
 
       const usual = { price: d.price, sale: d.sale };
-      const baseColor = d.colorName ? { name: d.colorName, hex: d.colorHex || undefined } : undefined;
       const variants = d.variants.map((v, i) => {
         const money = toStored(inheritPrice(usual, v));
         const prev = v.id ? old.get(v.id) : undefined;
         if (v.id && !prev) throw new HttpError(409, "This product was changed in another tab. Please reload.");
         const stock = v.stock;
+        const color = d.variantTypes.includes(COLOR_KEY) ? v.options[COLOR_KEY] : "";
         if (prev && money.priceCents < prev.priceCents) cheaper = true;
         const was = prev?.stock ?? 0;
         if (stock !== was) {
@@ -100,8 +113,8 @@ export async function saveProductAction(id: string | null, input: unknown): Prom
           _id: prev?._id ?? new Types.ObjectId(),
           sku: v.sku,
           name: v.name || undefined,
-          color: v.colorName ? { name: v.colorName, hex: v.colorHex || undefined } : baseColor,
-          size: v.size || d.size || undefined,
+          color: color ? { name: color, hex: v.colorHex || undefined } : undefined,
+          ...toOptions(v.options, d.variantTypes),
           ...money,
           costCents: v.cost ?? undefined,
           stock,
@@ -139,14 +152,12 @@ export async function saveProductAction(id: string | null, input: unknown): Prom
         benefits: d.benefits,
         images: d.images.map(toImageRef),
         videoUrl: d.videoUrl || undefined,
-        base: { ...toStored(usual), size: d.size || undefined, color: baseColor },
+        base: toStored(usual),
+        variantTypes: d.variantTypes,
         variants,
         availability: d.availability,
         preOrderEtaDays: d.availability === "preorder" ? (d.preOrderEtaDays ?? undefined) : undefined,
-        "attributes.skinTypes": d.attributes.skinTypes,
-        "attributes.concerns": d.attributes.concerns,
-        "attributes.finish": d.attributes.finish,
-        "attributes.preferences": d.attributes.preferences,
+        filterValues,
         flags: d.flags,
         status: d.status,
         seo: { title: d.seo.title || undefined, description: d.seo.description || undefined, noindex: d.seo.noindex },
@@ -310,6 +321,7 @@ export async function importProductsAction(
           });
           created++;
         } else updated++;
+        const typesBefore = typesOf(p as unknown as { variantTypes?: string[]; variants: VariantValues[] });
         const logs: Record<string, unknown>[] = [];
         for (const r of list) {
           const sku = (r.sku ?? "").trim().toUpperCase();
@@ -361,7 +373,10 @@ export async function importProductsAction(
           errors.push(`${slug}: no usable rows`);
           continue;
         }
-        p.set("base", baseFrom(p.variants as unknown as VariantBase[]));
+        p.set("base", baseFrom(p.variants));
+        const synced = syncImported(typesBefore, p.variants as unknown as VariantValues[]);
+        p.set("variantTypes", synced.types);
+        p.variants.forEach((v, i) => v.set("options", synced.options[i]));
         await p.save();
         if (logs.length) await InventoryLog.create(logs);
         touched.push(slug);

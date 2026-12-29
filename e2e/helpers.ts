@@ -62,7 +62,7 @@ export async function customerSignIn(page: Page, email: string, password: string
     .getByLabel("6-digit code")
     .fill(codeFrom(await waitForMail(email, since, /code/i)));
   await page.locator("main").getByRole("button", { name: "Verify" }).click();
-  await expect(page).toHaveURL(/\/account(\/|$|\?)/);
+  await expect(page).toHaveURL(/\/account\/?($|\?)/);
 }
 
 export async function staffSignIn(page: Page) {

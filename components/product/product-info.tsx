@@ -2,7 +2,6 @@ import Link from "next/link";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { formatLKR } from "@/lib/format";
 import { getSiteSettings } from "@/lib/config/site";
-import { humanize } from "@/lib/catalog/filters";
 import type { ProductDetail } from "@/lib/catalog/types";
 
 /** Plain text → paragraphs (blank line = new paragraph). React escapes the text, so no HTML gets through. */
@@ -26,13 +25,7 @@ function Paragraphs({ text }: { text: string }) {
 /** Details · Key Benefits · How to Use · Ingredients · Shipping & Returns. Empty sections are left out. */
 export function ProductInfo({ product, preOrderEta }: { product: ProductDetail; preOrderEta: string }) {
   const settings = getSiteSettings();
-  const { attributes: a } = product;
-  const facts = [
-    ["Skin type", a.skinTypes],
-    ["Good for", a.concerns],
-    ["Finish", a.finish],
-    ["Preferences", a.preferences],
-  ].filter((f): f is [string, string[]] => f[1].length > 0);
+  const { facts } = product;
 
   const sections = [
     (product.description || facts.length > 0) && {
@@ -43,10 +36,10 @@ export function ProductInfo({ product, preOrderEta }: { product: ProductDetail; 
           <Paragraphs text={product.description} />
           {facts.length > 0 && (
             <dl className="mt-5 grid grid-cols-[auto_1fr] gap-x-6 gap-y-2">
-              {facts.map(([label, values]) => (
-                <div key={label} className="contents">
-                  <dt className="text-ink">{label}</dt>
-                  <dd>{values.map(humanize).join(", ")}</dd>
+              {facts.map(({ name, values }) => (
+                <div key={name} className="contents">
+                  <dt className="text-ink">{name}</dt>
+                  <dd>{values.join(", ")}</dd>
                 </div>
               ))}
             </dl>

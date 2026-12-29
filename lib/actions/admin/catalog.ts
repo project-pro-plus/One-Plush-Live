@@ -1,13 +1,16 @@
 "use server";
 
 import { updateTag } from "next/cache";
-import { guarded, parse, setOrUnset, snapshot } from "@/lib/admin/action";
+import { fail, guarded, parse, setOrUnset, snapshot } from "@/lib/admin/action";
 import { assertNoLoop, rebuildCategoryPaths } from "@/lib/admin/catalog";
-import { attributeInput, brandInput, categoryInput, collectionInput, VARIANT_KEYS } from "@/lib/admin/catalog-schemas";
+import { attributeInput, brandInput, categoryInput, collectionInput } from "@/lib/admin/catalog-schemas";
 import { objectId, toImageRef } from "@/lib/admin/fields";
 import { cleanHtml } from "@/lib/admin/html";
 import type { AdminResult } from "@/lib/admin/types";
 import { TAGS } from "@/lib/catalog/tags";
+import { filterValue } from "@/lib/catalog/filter-values";
+import { RESERVED_KEYS } from "@/lib/catalog/filters";
+import { COLOR_KEY, typesOf } from "@/lib/catalog/variant-types";
 import { HttpError } from "@/lib/security/http";
 import { Attribute, Brand, Category, Product, ProductCollection } from "@/models";
 import { trusted } from "mongoose";
@@ -111,27 +114,41 @@ export async function deleteCategoryAction(id: string): Promise<AdminResult> {
 
 /* ───────────────────────────── attributes ───────────────────────────── */
 
+/** Takes filter values that no longer exist off every product. */
+async function untag(values: string[]) {
+  const some = trusted({ $in: values });
+  await Product.updateMany({ filterValues: some }, { $pull: { filterValues: some } });
+  updateTag(TAGS.products);
+}
+
 export async function saveAttributeAction(id: string | null, input: unknown): Promise<AdminResult<{ id: string }>> {
   return guarded("catalog:edit", async ({ log }) => {
     const d = parse(attributeInput, input);
     const key = idOrNull(id);
     const before = key ? await Attribute.findById(key).lean() : null;
-    const kind = VARIANT_KEYS.includes(d.key) ? "variant" : "filter";
-    if (before?.kind === "variant" && before.key !== d.key)
-      throw new HttpError(400, "The key of a variant attribute can’t be changed.");
+    if (key && !before) throw new HttpError(404, "That attribute no longer exists.");
+    if (before && before.kind !== d.kind) throw new HttpError(400, "The kind of an attribute can’t be changed.");
+    // Products point to attributes by key.
+    if (before && before.key !== d.key) throw new HttpError(400, "The key of an attribute can’t be changed.");
+    if (d.kind === "filter" && RESERVED_KEYS.includes(d.key))
+      return fail("Please choose another key.", { key: "This word is used by the shop itself" });
+    if (!key && (await Attribute.exists({ key: d.key })))
+      return fail("There is already an attribute with this name.", { name: "Already used" });
+    const position = before ? d.position : await Attribute.countDocuments();
+    const values = { ...d, position, unit: d.kind === "variant" ? d.unit || undefined : undefined };
     const saved = key
-      ? await Attribute.findByIdAndUpdate(
-          key,
-          { $set: { ...d, kind } },
-          { returnDocument: "after", runValidators: true },
-        )
-      : await Attribute.create({ ...d, kind });
+      ? await Attribute.findByIdAndUpdate(key, setOrUnset(values), { returnDocument: "after", runValidators: true })
+      : await Attribute.create(values);
     if (!saved) throw new HttpError(404, "That attribute no longer exists.");
     await log(
       key ? "attribute.update" : "attribute.create",
       { type: "attribute", id: String(saved._id), label: d.name },
       { before: snapshot(before), after: snapshot(d) },
     );
+    const gone = (before?.kind === "filter" ? before.values : [])
+      .filter((v) => !d.values.some((x) => x.value === v.value))
+      .map((v) => filterValue(d.key, v.value));
+    if (gone.length) await untag(gone);
     updateTag(TAGS.attributes);
     return { ok: true, data: { id: String(saved._id) } };
   });
@@ -140,10 +157,17 @@ export async function saveAttributeAction(id: string | null, input: unknown): Pr
 export async function deleteAttributeAction(id: string): Promise<AdminResult> {
   return guarded("catalog:edit", async ({ log }) => {
     const key = parse(objectId, id);
-    if (await Attribute.exists({ _id: key, kind: "variant" }))
-      throw new HttpError(400, "Size and color are used by product variants and can’t be deleted.");
+    const found = await Attribute.findById(key).lean();
+    if (found?.kind === "variant") {
+      if (found.key === COLOR_KEY) throw new HttpError(400, "Color can’t be deleted: it is the type with swatches.");
+      const products = await Product.find().select("variantTypes variants.color variants.size").lean();
+      const n = products.filter((p) => typesOf(p).includes(found.key)).length;
+      if (n)
+        throw new HttpError(409, `${n} product${n === 1 ? " uses" : "s use"} this variant type. Change them first.`);
+    }
     const a = await Attribute.findByIdAndDelete(key).lean();
     await log("attribute.delete", { type: "attribute", id, label: a?.name }, { before: snapshot(a) });
+    if (found?.kind === "filter") await untag(found.values.map((v) => filterValue(found.key, v.value)));
     updateTag(TAGS.attributes);
     return { ok: true, message: "Attribute deleted." };
   });

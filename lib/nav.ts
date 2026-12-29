@@ -46,7 +46,7 @@ export const mainNav: NavItem[] = [
         links: [
           { label: "All brands", href: "/brands" },
           { label: "K-Beauty", href: "/search?q=k-beauty" },
-          { label: "Fragrance-free skincare", href: "/c/skincare?pref=fragrance-free" },
+          { label: "Fragrance-free skincare", href: "/c/skincare?preference=fragrance-free" },
           { label: "New in", href: "/new-in" },
         ],
       },
@@ -81,7 +81,7 @@ export const mainNav: NavItem[] = [
           { label: "Blemishes", href: "/c/skincare?concern=blemishes" },
           { label: "Dark spots", href: "/c/skincare?concern=dark-spots" },
           { label: "Fine lines", href: "/c/skincare?concern=fine-lines" },
-          { label: "Sensitive skin", href: "/c/skincare?skin=sensitive" },
+          { label: "Sensitive skin", href: "/c/skincare?skin-type=sensitive" },
         ],
       },
       featuredBrands,

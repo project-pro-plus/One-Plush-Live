@@ -1,16 +1,17 @@
 /**
  * What variants inherit from their product (client-safe, no I/O).
  *
- * The product holds the usual price, sale price, size and color in `base`. Every variant still
- * stores its own final values, so the store, bag and checkout read them directly. In the product
- * form a variant's field is empty while it matches the product, and filled in where it differs.
+ * The product holds the usual price and sale price in `base`. Every variant still stores its own
+ * final values, so the store, bag and checkout read them directly. In the product form a variant's
+ * price is empty while it matches the product, and filled in where it differs.
  */
+import type { VariantValues } from "@/lib/catalog/variant-types";
+
 export type Color = { name?: string | null; hex?: string | null };
 /** As stored: what is charged, and the higher usual price when it is reduced. */
 export type StoredPrice = { priceCents: number; compareAtCents?: number | null };
 /** As typed: the usual price, and a lower sale price or none. */
 export type TypedPrice = { price: number; sale: number | null };
-export type VariantBase = StoredPrice & { size?: string | null; color?: Color | null };
 
 export const toTyped = (s: StoredPrice): TypedPrice =>
   s.compareAtCents != null && s.compareAtCents > s.priceCents
@@ -36,25 +37,14 @@ export function ownPrice(base: TypedPrice, v: TypedPrice): { price: number | nul
   return v.sale == null ? { price: v.price, sale: null } : { price: null, sale: v.sale };
 }
 
-const colorKey = (c: Color | null | undefined) => `${c?.name ?? ""}|${(c?.hex ?? "").toLowerCase()}`;
-export const sameColor = (a: Color | null | undefined, b: Color | null | undefined) => colorKey(a) === colorKey(b);
 export const hasColor = (c: Color | null | undefined): c is Color => !!(c?.name || c?.hex);
 
-/** Base values for a product that has none yet: the default variant's price, and a size or color all variants share. */
-export function baseFrom(variants: (VariantBase & { isDefault?: boolean })[]): VariantBase {
-  const first = variants.find((v) => v.isDefault) ?? variants[0];
-  const { priceCents, compareAtCents } = toStored(toTyped(first));
-  return {
-    priceCents,
-    compareAtCents,
-    size: first.size && variants.every((v) => v.size === first.size) ? first.size : undefined,
-    color:
-      hasColor(first.color) && variants.every((v) => sameColor(v.color, first.color))
-        ? { name: first.color.name ?? undefined, hex: first.color.hex ?? undefined }
-        : undefined,
-  };
+/** The usual price of a product that has none yet: its default variant's. */
+export function baseFrom(variants: (StoredPrice & { isDefault?: boolean })[]): StoredPrice {
+  return toStored(toTyped(variants.find((v) => v.isDefault) ?? variants[0]));
 }
 
 /** "Berry · 20 g" */
-export const variantLabel = (v: { name?: string | null; color?: Color | null; size?: string | null }) =>
-  v.name || [v.color?.name, v.size].filter(Boolean).join(" · ");
+export const variantLabel = (v: { name?: string | null } & VariantValues) =>
+  v.name ||
+  [v.color?.name, ...(v.options?.length ? v.options.map((o) => o.value) : [v.size])].filter(Boolean).join(" · ");

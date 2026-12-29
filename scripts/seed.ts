@@ -9,8 +9,9 @@
  */
 import mongoose, { Types, type Document, type Model } from "mongoose";
 import { hash } from "@node-rs/argon2";
-import { slugify } from "@/lib/admin/fields";
 import { baseFrom } from "@/lib/catalog/variant-base";
+import { filterValuesOf } from "@/lib/catalog/filter-values";
+import { toOptions, typesOf, valuesOf } from "@/lib/catalog/variant-types";
 import { dbName } from "@/lib/config/app";
 import { getSiteSettings } from "@/lib/config/site";
 import {
@@ -28,6 +29,7 @@ import {
 } from "@/models";
 import { SL_DISTRICTS } from "@/models/_shared";
 import { PRODUCT_SEARCH_INDEX } from "@/lib/catalog/search-index";
+import { usualTypes } from "./usual-types";
 import { BRANDS, CATEGORY_TREE, DELIVERY_RATES, DEMO_COPY, DISTRICT_PROVINCE, PAGES, PRODUCTS } from "./seed-data";
 
 const DRY = process.argv.includes("--dry-run");
@@ -186,23 +188,10 @@ async function seedAttributes() {
     );
   }
   const variants = PRODUCTS.flatMap((p) => p.variants);
-  const sizes = new Map(variants.flatMap((v) => (v.size ? [[slugify(v.size), v.size] as const] : [])));
-  const colors = new Map(variants.flatMap((v) => (v.color ? [[slugify(v.color.name), v.color] as const] : [])));
-  await upsert(
-    Attribute,
-    { key: "size" },
-    { name: "Size", kind: "variant", position: 4, values: [...sizes].map(([value, label]) => ({ value, label })) },
-  );
-  await upsert(
-    Attribute,
-    { key: "color" },
-    {
-      name: "Color",
-      kind: "variant",
-      position: 5,
-      values: [...colors].map(([value, c]) => ({ value, label: c.name, hex: c.hex })),
-    },
-  );
+  const sizes = variants.flatMap((v) => (v.size ? [v.size] : []));
+  const colors = variants.flatMap((v) => (v.color ? [{ label: v.color.name, hex: v.color.hex }] : []));
+  for (const [i, { key, ...t }] of usualTypes(sizes, colors).entries())
+    await upsert(Attribute, { key }, { ...t, position: attrs.length + i });
 }
 
 async function seedProducts(
@@ -242,22 +231,21 @@ async function seedProducts(
         })(),
         availability: p.availability ?? "ready",
         preOrderEtaDays: p.availability === "preorder" ? getSiteSettings().preOrderEtaWorkingDays : undefined,
-        attributes: p.attributes ?? {},
+        filterValues: filterValuesOf(p),
         flags: { featured: false, bestSeller: false, newArrival: false, ...p.flags },
         status: "active",
         base: baseFrom(
           p.variants.map((v, i) => ({
             priceCents: rs(v.price),
             compareAtCents: v.compareAt ? rs(v.compareAt) : undefined,
-            size: v.size,
-            color: v.color,
             isDefault: i === 0,
           })),
         ),
+        variantTypes: typesOf(p),
         variants: p.variants.map((v, i) => ({
           sku: v.sku,
           color: v.color,
-          size: v.size,
+          ...toOptions(valuesOf(v, typesOf(p)), typesOf(p)),
           priceCents: rs(v.price),
           compareAtCents: v.compareAt ? rs(v.compareAt) : undefined,
           stock: v.stock,

@@ -1,8 +1,10 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { ArrowDown, ArrowUp, Copy, Plus, Trash2 } from "lucide-react";
+import { cn } from "cn";
 import {
   Btn,
   Check,
@@ -11,6 +13,7 @@ import {
   Notice,
   Select,
   TextArea,
+  freshAfterCreate,
   lines,
   useAdminAction,
 } from "@/components/admin/form";
@@ -19,43 +22,32 @@ import { ImageUploader } from "@/components/admin/image-uploader";
 import { RichText } from "@/components/admin/rich-text";
 import { SeoFields } from "@/components/admin/seo-fields";
 import { Panel } from "@/components/admin/ui";
-import { ColorField, SizeField, type ColorOption, type SizeOption } from "@/components/admin/variant-fields";
+import { OptionField, type VariantType } from "@/components/admin/variant-fields";
 import { VideoField } from "@/components/admin/video-field";
 import { deleteProductAction, duplicateProductAction, saveProductAction } from "@/lib/actions/admin/products";
 import { slugify } from "@/lib/admin/fields";
-import {
-  emptyVariant,
-  NEW_STOCK,
-  type AttrKey,
-  type ProductForm,
-  type VariantForm,
-} from "@/components/admin/product-form-model";
+import { filterValue, type FilterAttribute } from "@/lib/catalog/filter-values";
+import { COLOR_KEY } from "@/lib/catalog/variant-types";
+import { emptyVariant, NEW_STOCK, type ProductForm, type VariantForm } from "@/components/admin/product-form-model";
 
-const ATTRS: { key: AttrKey; attr: string; label: string }[] = [
-  { key: "skinTypes", attr: "skin-type", label: "Skin type" },
-  { key: "concerns", attr: "concern", label: "Concerns" },
-  { key: "finish", attr: "finish", label: "Finish" },
-  { key: "preferences", attr: "preference", label: "Preferences" },
-];
-
-export function ProductEditor({
+export const ProductEditor = freshAfterCreate(function ProductEditor({
   id,
   initial,
   brands,
   categories,
-  attributes,
-  sizes,
-  colors,
+  filterAttributes,
+  variantTypes,
   preOrderDefault,
+  onCreated,
 }: {
+  onCreated: () => void;
   id: string | null;
   initial: ProductForm;
   brands: { id: string; name: string }[];
   categories: { id: string; label: string }[];
-  attributes: Record<string, { value: string; label: string }[]>;
-  /** Choices from the variant attributes. */
-  sizes: SizeOption[];
-  colors: ColorOption[];
+  filterAttributes: FilterAttribute[];
+  /** Every variant type this product can use. */
+  variantTypes: VariantType[];
   preOrderDefault: number;
 }) {
   const router = useRouter();
@@ -91,10 +83,22 @@ export function ProductEditor({
           .map((t) => t.trim())
           .filter(Boolean),
         benefits: lines(v.benefits),
-        variants: v.variants.map(({ reserved, ...x }) => (void reserved, x)),
+        variants: v.variants.map(({ reserved, ...x }) => {
+          void reserved;
+          // Values of a type that was unticked again are not sent.
+          const options = Object.fromEntries(v.variantTypes.map((k) => [k, x.options[k] ?? ""]));
+          return { ...x, options, colorHex: options[COLOR_KEY] !== undefined ? x.colorHex : "" };
+        }),
       },
-      (r) => r.ok && !id && r.data && router.replace(`/admin/products/${r.data.id}`),
+      (r) => r.ok && !id && r.data && (onCreated(), router.replace(`/admin/products/${r.data.id}`)),
     );
+
+  const types = variantTypes.filter((t) => v.variantTypes.includes(t.key));
+  const labelOf = (x: VariantForm) =>
+    types
+      .map((t) => x.options[t.key]?.trim())
+      .filter(Boolean)
+      .join(" · ");
 
   return (
     <div className="space-y-6">
@@ -196,8 +200,8 @@ export function ProductEditor({
             <VideoField value={v.videoUrl} error={f("videoUrl")} onChange={(x) => set("videoUrl", x)} />
           </Panel>
 
-          <Panel title="Price, size & color" description="Every variant uses these unless you fill in its own below.">
-            <div className="grid gap-3 sm:grid-cols-5">
+          <Panel title="Price" description="Every variant uses this unless you fill in its own below.">
+            <div className="grid gap-3 sm:grid-cols-2">
               <Input
                 label="Price (Rs.)"
                 inputMode="decimal"
@@ -213,15 +217,53 @@ export function ProductEditor({
                 error={f("sale")}
                 onChange={(e) => set("sale", e.target.value)}
               />
-              <SizeField options={sizes} value={v.size} error={f("size")} onChange={(x) => set("size", x)} />
-              <ColorField
-                options={colors}
-                name={v.colorName}
-                hex={v.colorHex}
-                error={f("colorName") ?? f("colorHex")}
-                onChange={(c) => setV((p) => ({ ...p, ...c }))}
-              />
             </div>
+          </Panel>
+
+          <Panel
+            title="Variant types"
+            description="Choose what the variants of this product differ in. Each variant below then gets its own value."
+          >
+            <fieldset>
+              <legend className="sr-only">Variant types</legend>
+              <div className="flex flex-wrap gap-2">
+                {variantTypes.map((t) => {
+                  const on = v.variantTypes.includes(t.key);
+                  return (
+                    <label
+                      key={t.key}
+                      className={cn(
+                        "flex h-10 cursor-pointer items-center gap-2.5 border px-3.5 text-sm transition-colors focus-within:border-ink",
+                        on ? "border-ink bg-sand font-medium" : "border-line bg-white hover:border-ink",
+                      )}
+                    >
+                      <input
+                        type="checkbox"
+                        className="size-4 accent-ink"
+                        checked={on}
+                        onChange={() =>
+                          set(
+                            "variantTypes",
+                            variantTypes
+                              .map((x) => x.key)
+                              .filter((k) => (k === t.key ? !on : v.variantTypes.includes(k))),
+                          )
+                        }
+                      />
+                      {t.name}
+                    </label>
+                  );
+                })}
+              </div>
+            </fieldset>
+            {f("variantTypes") && <p className="mt-2 text-xs text-danger">{f("variantTypes")}</p>}
+            <p className="mt-3 text-xs text-taupe-strong">
+              Leave all unticked for a product with no choices. Types and their default values are set in{" "}
+              <Link href="/admin/catalog/variant-attributes" target="_blank" className="underline underline-offset-2">
+                Variant attributes
+              </Link>
+              .
+            </p>
           </Panel>
 
           <Panel
@@ -233,8 +275,8 @@ export function ProductEditor({
             }
           >
             <p className="mb-4 text-sm text-taupe-strong">
-              Empty price, sale price, size and color follow the product (shown in grey). A variant with its own price
-              is only on sale if you give it its own sale price.
+              For each type, choose a ready-made value or type your own. An empty price follows the product (shown in
+              grey). A variant with its own price is only on sale if you give it its own sale price.
             </p>
             {f("variants") && <p className="mb-3 text-sm text-danger">{f("variants")}</p>}
             <div className="space-y-4">
@@ -243,14 +285,30 @@ export function ProductEditor({
                 return (
                   <fieldset key={x.id ?? `new-${i}`} className="border border-line p-4">
                     <legend className="flex items-center gap-2 px-1 text-sm font-medium">
-                      {x.name ||
-                        [x.colorName || v.colorName, x.size || v.size].filter(Boolean).join(" · ") ||
-                        x.sku ||
-                        `Variant ${i + 1}`}
+                      {x.name || labelOf(x) || x.sku || `Variant ${i + 1}`}
                       {x.reserved > 0 && (
                         <span className="text-xs font-normal text-preorder">{x.reserved} held by unpaid orders</span>
                       )}
                     </legend>
+                    {types.length > 0 && (
+                      <div className="mb-3 grid gap-3 sm:grid-cols-4">
+                        {types.map((t) => (
+                          <OptionField
+                            key={t.key}
+                            type={t}
+                            value={x.options[t.key] ?? ""}
+                            hex={x.colorHex}
+                            error={e(`options.${t.key}`) ?? (t.key === COLOR_KEY ? e("colorHex") : undefined)}
+                            onChange={(value, hex) =>
+                              setVariant(i, {
+                                options: { ...x.options, [t.key]: value },
+                                ...(t.key === COLOR_KEY ? { colorHex: hex } : {}),
+                              })
+                            }
+                          />
+                        ))}
+                      </div>
+                    )}
                     <div className="grid gap-3 sm:grid-cols-4">
                       <Input
                         label="SKU"
@@ -274,21 +332,6 @@ export function ProductEditor({
                         error={e("sale")}
                         onChange={(ev) => setVariant(i, { sale: ev.target.value })}
                       />
-                      <SizeField
-                        options={sizes}
-                        placeholder={v.size || "None"}
-                        value={x.size}
-                        error={e("size")}
-                        onChange={(size) => setVariant(i, { size })}
-                      />
-                      <ColorField
-                        options={colors}
-                        inherited={{ name: v.colorName, hex: v.colorHex }}
-                        name={x.colorName}
-                        hex={x.colorHex}
-                        error={e("colorName") ?? e("colorHex")}
-                        onChange={(c) => setVariant(i, c)}
-                      />
                       <Input
                         label="In stock"
                         type="number"
@@ -308,7 +351,7 @@ export function ProductEditor({
                       <Input
                         className="sm:col-span-2"
                         label="Variant name (optional)"
-                        placeholder={[x.colorName || v.colorName, x.size || v.size].filter(Boolean).join(" · ")}
+                        placeholder={labelOf(x)}
                         value={x.name}
                         onChange={(ev) => setVariant(i, { name: ev.target.value })}
                       />
@@ -317,7 +360,7 @@ export function ProductEditor({
                       <summary className="cursor-pointer text-xs text-taupe-strong">Variant photo (optional)</summary>
                       <div className="mt-3">
                         <ImageField
-                          label="Photo for this color or size"
+                          label="Photo for this variant"
                           slot="product"
                           value={x.image}
                           onChange={(img) => setVariant(i, { image: img })}
@@ -436,28 +479,30 @@ export function ProductEditor({
           </Panel>
           <Panel title="Filters">
             <div className="space-y-4">
-              {ATTRS.map(({ key, attr, label }) => (
-                <fieldset key={key}>
-                  <legend className="mb-1.5 text-[0.66rem] font-medium tracking-[0.12em] uppercase">{label}</legend>
+              {filterAttributes.map((a) => (
+                <fieldset key={a.key}>
+                  <legend className="mb-1.5 text-[0.66rem] font-medium tracking-[0.12em] uppercase">{a.name}</legend>
                   <div className="flex flex-wrap gap-x-4 gap-y-1.5">
-                    {(attributes[attr] ?? []).map((o) => (
-                      <Check
-                        key={o.value}
-                        label={o.label}
-                        checked={v.attributes[key].includes(o.value)}
-                        onChange={(e) =>
-                          set("attributes", {
-                            ...v.attributes,
-                            [key]: e.target.checked
-                              ? [...v.attributes[key], o.value]
-                              : v.attributes[key].filter((x) => x !== o.value),
-                          })
-                        }
-                      />
-                    ))}
+                    {a.values.map((o) => {
+                      const key = filterValue(a.key, o.value);
+                      return (
+                        <Check
+                          key={key}
+                          label={o.label}
+                          checked={v.filterValues.includes(key)}
+                          onChange={(e) =>
+                            set(
+                              "filterValues",
+                              e.target.checked ? [...v.filterValues, key] : v.filterValues.filter((x) => x !== key),
+                            )
+                          }
+                        />
+                      );
+                    })}
                   </div>
                 </fieldset>
               ))}
+              {!filterAttributes.length && <p className="text-sm text-taupe-strong">No filter attributes yet.</p>}
             </div>
           </Panel>
           <Panel title="Search engines">
@@ -504,4 +549,4 @@ export function ProductEditor({
       </div>
     </div>
   );
-}
+});

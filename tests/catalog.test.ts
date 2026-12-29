@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { artFor } from "@/lib/catalog/art";
-import { activeCount, humanize, parseFilters, toSearchParams } from "@/lib/catalog/filters";
+import { filterValuesOf, valuesFor } from "@/lib/catalog/filter-values";
+import { NO_FILTERS, activeCount, choose, chosen, humanize, parseFilters, toSearchParams } from "@/lib/catalog/filters";
 import { nearlyStarts, searchTerms } from "@/lib/catalog/search-terms";
 import { productLd } from "@/lib/seo/product-ld";
 import { mainNav } from "@/lib/nav";
@@ -38,6 +39,24 @@ describe("listing filters", () => {
     });
     expect(parseFilters(toRaw(toSearchParams(f)))).toEqual(f);
     expect(activeCount(f)).toBe(7);
+  });
+
+  it("filters by the attributes in the database, and ignores anything else in the address", () => {
+    const attrKeys = ["skin-type", "coverage"];
+    const f = parseFilters({ coverage: ["full", "$ne"], skin: "dry", fbclid: "abc", concern: "dryness" }, { attrKeys });
+    // "skin" is the short name older links use.
+    expect(f.attrs).toEqual({ "skin-type": ["dry"], coverage: ["full"] });
+    expect(toSearchParams(f).toString()).toBe("coverage=full&skin-type=dry");
+    expect(activeCount(f)).toBe(2);
+    expect(chosen({ ...f, ...choose(f, "coverage", ["sheer"]) }, "coverage")).toEqual(["sheer"]);
+    expect(activeCount({ ...f, ...NO_FILTERS })).toBe(0);
+  });
+
+  it("reads filter values of older products", () => {
+    const attributes = { skinTypes: ["dry"], finish: ["matte"] };
+    expect(filterValuesOf({ attributes })).toEqual(["skin-type:dry", "finish:matte"]);
+    expect(filterValuesOf({ attributes, filterValues: [] })).toEqual([]);
+    expect(valuesFor(["skin-type:dry", "skin:x"], "skin-type")).toEqual(["dry"]);
   });
 
   it("gives the same URL whatever order values were picked in", () => {
@@ -81,10 +100,11 @@ describe("menu links", () => {
   it("only use filters the listing pages understand", () => {
     const hrefs = JSON.stringify(mainNav).match(/"href":"[^"]*\?[^"]*"/g) ?? [];
     expect(hrefs.length).toBeGreaterThan(0);
+    const attrKeys = ["skin-type", "concern", "finish", "preference"]; // as seeded
     for (const h of hrefs) {
       const url = new URL(h.slice(8, -1), "https://x.test");
       if (url.pathname === "/search") expect(url.searchParams.get("q")).toBeTruthy();
-      else expect(activeCount(parseFilters(toRaw(url.searchParams))), h).toBeGreaterThan(0);
+      else expect(activeCount(parseFilters(toRaw(url.searchParams), { attrKeys })), h).toBeGreaterThan(0);
     }
   });
 });

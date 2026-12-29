@@ -64,13 +64,14 @@ export const Category = (models.Category as Model<CategoryDoc>) || model<Categor
 /* ───────────────────────────── Attribute ───────────────────────────── */
 /**
  * filter  — facets shoppers filter listings by (skin type, concern, finish, preference).
- * variant — the choices offered when adding product variants: "size" and "color".
+ * variant — what product variants can differ in (color, size (ml), scent …), with ready-made values.
  */
 const attributeSchema = new Schema(
   {
     key: { ...slug, unique: true }, // "skin-type"
     name: { type: String, required: true, maxlength: 60 },
     kind: { type: String, enum: ["filter", "variant"], default: "filter" },
+    unit: { type: String, trim: true, maxlength: 10 }, // variant types only: "ml" turns "50" into "50 ml"
     values: [
       {
         _id: false,

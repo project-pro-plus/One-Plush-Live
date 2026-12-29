@@ -31,12 +31,12 @@ export const categoryInput = z.strictObject({
 });
 export type CategoryInput = z.output<typeof categoryInput>;
 
-/** Keys that describe variants. Every other attribute is a filter. */
-export const VARIANT_KEYS: readonly string[] = ["size", "color"];
-
 export const attributeInput = z.strictObject({
+  kind: z.enum(["filter", "variant"]),
   key: slugField,
   name: requiredText(60, "Enter a name"),
+  /** Variant types only: added to a value typed as a plain number. */
+  unit: text(10).default(""),
   values: z
     .array(
       z.strictObject({

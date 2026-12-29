@@ -5,8 +5,8 @@ import { Check, Star } from "lucide-react";
 import { cn } from "cn";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { useListing } from "@/components/catalog/listing-state";
-import type { Filters } from "@/lib/catalog/filters";
-import type { Facet, FacetKey, ListingResult } from "@/lib/catalog/types";
+import { NO_FILTERS, choose, chosen, type Filters } from "@/lib/catalog/filters";
+import type { Facet, ListingResult } from "@/lib/catalog/types";
 
 const SHOW = 8;
 
@@ -15,7 +15,7 @@ export function FilterPanel({ result, idPrefix }: { result: ListingResult; idPre
   const { filters, update } = useListing();
   const open = [
     ...result.facets.slice(0, 3).map((f) => f.key),
-    ...result.facets.filter((f) => filters[f.key].length).map((f) => f.key),
+    ...result.facets.filter((f) => chosen(filters, f.key).length).map((f) => f.key),
     ...(filters.min != null || filters.max != null ? ["price"] : []),
   ];
 
@@ -50,8 +50,8 @@ export function FilterPanel({ result, idPrefix }: { result: ListingResult; idPre
             <AccordionTrigger className="rounded-none py-4 text-xs font-medium tracking-[0.16em] uppercase hover:no-underline">
               <span>
                 {facet.label}
-                {filters[facet.key].length > 0 && (
-                  <span className="ml-2 text-brand-accent-text">({filters[facet.key].length})</span>
+                {chosen(filters, facet.key).length > 0 && (
+                  <span className="ml-2 text-brand-accent-text">({chosen(filters, facet.key).length})</span>
                 )}
               </span>
             </AccordionTrigger>
@@ -83,12 +83,12 @@ export function FilterPanel({ result, idPrefix }: { result: ListingResult; idPre
 function FacetOptions({ facet, idPrefix }: { facet: Facet; idPrefix: string }) {
   const { filters, update } = useListing();
   const [all, setAll] = useState(false);
-  const selected = filters[facet.key] as string[];
+  const selected = chosen(filters, facet.key);
   const values = all ? facet.values : facet.values.slice(0, SHOW);
 
   const toggle = (value: string) => {
     const next = selected.includes(value) ? selected.filter((v) => v !== value) : [...selected, value];
-    update({ [facet.key]: next } as Partial<Filters>);
+    update(choose(filters, facet.key, next));
   };
 
   return (
@@ -259,13 +259,19 @@ export function ActiveFilters({ result }: { result: ListingResult }) {
   const { filters, update } = useListing();
   const chips: { key: string; label: string; clear: () => void }[] = [];
   for (const facet of result.facets) {
-    for (const value of filters[facet.key] as string[]) {
+    for (const value of chosen(filters, facet.key)) {
       const label = facet.values.find((v) => v.value === value)?.label ?? value;
       chips.push({
         key: `${facet.key}:${value}`,
         label,
         clear: () =>
-          update({ [facet.key]: (filters[facet.key] as string[]).filter((v) => v !== value) } as Partial<Filters>),
+          update(
+            choose(
+              filters,
+              facet.key,
+              chosen(filters, facet.key).filter((v) => v !== value),
+            ),
+          ),
       });
     }
   }
@@ -287,10 +293,6 @@ export function ActiveFilters({ result }: { result: ListingResult }) {
   }
   if (!chips.length) return null;
 
-  const reset: Partial<Filters> = { sale: false, rating: null, min: null, max: null };
-  for (const k of ["cat", "brand", "skin", "concern", "finish", "pref", "size", "avail"] as FacetKey[]) {
-    (reset as Record<string, unknown>)[k] = [];
-  }
   return (
     <ul className="flex flex-wrap items-center gap-2" aria-label="Active filters">
       {chips.map((c) => (
@@ -309,7 +311,7 @@ export function ActiveFilters({ result }: { result: ListingResult }) {
       <li>
         <button
           type="button"
-          onClick={() => update(reset)}
+          onClick={() => update(NO_FILTERS)}
           className="min-h-9 px-2 text-xs text-taupe-strong underline underline-offset-4 hover:text-ink"
         >
           Clear all

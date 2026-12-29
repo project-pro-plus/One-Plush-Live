@@ -3,11 +3,11 @@
 import { useId, useRef, useState, type ReactNode } from "react";
 import { Check, ChevronDown } from "lucide-react";
 import { cn } from "cn";
+import { COLOR_KEY, withUnit } from "@/lib/catalog/variant-types";
 import { control } from "@/components/admin/ui-classes";
 
-/** Choices from Catalogue → Attributes. Anything else can still be typed. */
-export type SizeOption = string;
-export type ColorOption = { name: string; hex: string };
+/** From Catalogue → Variant attributes. */
+export type VariantType = { key: string; name: string; unit: string; values: { label: string; hex?: string }[] };
 
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
@@ -16,6 +16,7 @@ function ComboField({
   label,
   value,
   onChange,
+  onLeave,
   options,
   placeholder,
   error,
@@ -25,6 +26,7 @@ function ComboField({
   label: string;
   value: string;
   onChange: (v: string) => void;
+  onLeave?: () => void;
   options: { value: string; hex?: string }[];
   placeholder?: string;
   error?: string;
@@ -79,7 +81,7 @@ function ComboField({
             placeholder={placeholder}
             value={value}
             onClick={show}
-            onBlur={() => setOpen(false)}
+            onBlur={() => (setOpen(false), onLeave?.())}
             onChange={(e) => {
               setTyped(true);
               setActive(-1);
@@ -158,68 +160,49 @@ function ComboField({
   );
 }
 
-export function SizeField({
+/** One value of a variant type: a ready-made one or anything typed. */
+export function OptionField({
+  type,
   value,
-  onChange,
-  options,
-  placeholder = "50 ml",
+  hex,
   error,
+  onChange,
 }: {
+  type: VariantType;
   value: string;
-  onChange: (v: string) => void;
-  options: SizeOption[];
-  placeholder?: string;
+  /** Color only. */
+  hex: string;
   error?: string;
+  onChange: (value: string, hex: string) => void;
 }) {
+  const isColor = type.key === COLOR_KEY;
   return (
     <ComboField
-      label="Size"
-      placeholder={placeholder}
+      className={isColor ? "sm:col-span-2" : undefined}
+      label={type.name}
+      placeholder="Choose or type"
       value={value}
       error={error}
-      options={options.map((o) => ({ value: o }))}
-      onChange={onChange}
-    />
-  );
-}
-
-/** Color name with its swatch. Choosing a known name fills in the swatch. */
-export function ColorField({
-  name,
-  hex,
-  onChange,
-  options,
-  inherited,
-  error,
-}: {
-  name: string;
-  hex: string;
-  onChange: (v: { colorName: string; colorHex: string }) => void;
-  options: ColorOption[];
-  /** The product's color, shown while this one is empty. */
-  inherited?: { name: string; hex: string };
-  error?: string;
-}) {
-  return (
-    <ComboField
-      className="sm:col-span-2"
-      label="Color"
-      placeholder={inherited ? inherited.name || "None" : "Berry"}
-      value={name}
-      error={error}
-      options={options.map((o) => ({ value: o.name, hex: o.hex }))}
-      onChange={(colorName) => {
-        const known = options.find((o) => same(o.name, colorName));
-        onChange({ colorName, colorHex: colorName.trim() ? (known?.hex ?? hex) : "" });
+      options={type.values.map((o) => ({ value: o.label, hex: isColor ? (o.hex ?? "") : undefined }))}
+      onChange={(next) => {
+        // Choosing a known color fills in its swatch.
+        const known = isColor && type.values.find((o) => same(o.label, next));
+        onChange(next, next.trim() ? (known && known.hex) || hex : "");
+      }}
+      onLeave={() => {
+        const full = withUnit(value, type.unit);
+        if (full !== value) onChange(full, hex);
       }}
       before={
-        <input
-          type="color"
-          aria-label="Pick the color"
-          value={/^#[0-9a-f]{6}$/i.test(hex) ? hex : (!name && inherited?.hex) || "#ffffff"}
-          onChange={(e) => onChange({ colorName: name || inherited?.name || "", colorHex: e.target.value })}
-          className="h-10 w-11 shrink-0 border border-line bg-white"
-        />
+        isColor && (
+          <input
+            type="color"
+            aria-label="Pick the color"
+            value={/^#[0-9a-f]{6}$/i.test(hex) ? hex : "#ffffff"}
+            onChange={(e) => onChange(value, e.target.value)}
+            className="h-10 w-11 shrink-0 border border-line bg-white"
+          />
+        )
       }
     />
   );
