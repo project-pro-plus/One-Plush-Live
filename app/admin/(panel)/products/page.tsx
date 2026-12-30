@@ -30,7 +30,8 @@ export default function ProductsPage(props: PageProps<"/admin/products">) {
 async function ProductsPageContent({ searchParams }: PageProps<"/admin/products">) {
   await openPage("products:view");
   const sp = await searchParams;
-  const f = { q: one(sp.q), status: one(sp.status), brand: one(sp.brand), cat: one(sp.cat), stock: one(sp.stock) };
+  // A fresh visit shows active products; "Any" is sent as status=all.
+  const f = { q: one(sp.q), status: one(sp.status) || "active", brand: one(sp.brand), cat: one(sp.cat), stock: one(sp.stock) };
   const page = pageOf(sp.page);
   const [list, brands, cats] = await Promise.all([
     listProducts(f, page),
@@ -42,7 +43,7 @@ async function ProductsPageContent({ searchParams }: PageProps<"/admin/products"
     <>
       <PageHeader
         title="Products"
-        description={`${list.total} product${list.total === 1 ? "" : "s"}`}
+        description={`${list.total} ${f.status === "all" ? "" : `${f.status} `}product${list.total === 1 ? "" : "s"}`}
         actions={
           <>
             <ButtonLink
@@ -63,7 +64,7 @@ async function ProductsPageContent({ searchParams }: PageProps<"/admin/products"
         </FilterField>
         <FilterField label="Status">
           <select name="status" defaultValue={f.status} className={control}>
-            <option value="">Any</option>
+            <option value="all">Any</option>
             <option value="active">Active</option>
             <option value="draft">Draft</option>
             <option value="archived">Archived</option>

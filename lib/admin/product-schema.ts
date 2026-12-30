@@ -144,3 +144,8 @@ export const bulkInput = z.strictObject({
     z.strictObject({ kind: z.literal("compareAt"), mode: z.enum(["keep_current_as_was", "clear"]) }),
   ]),
 });
+
+/** Products to delete for good. */
+export const purgeInput = z.strictObject({
+  ids: z.array(objectId).min(1, "Select some products").max(500),
+});

@@ -6,7 +6,7 @@ import { guarded, parse, snapshot } from "@/lib/admin/action";
 import { csvObjects } from "@/lib/admin/csv";
 import { objectId, slugify, toImageRef } from "@/lib/admin/fields";
 import { cleanHtml } from "@/lib/admin/html";
-import { bulkInput, productInput } from "@/lib/admin/product-schema";
+import { bulkInput, productInput, purgeInput } from "@/lib/admin/product-schema";
 import type { AdminResult } from "@/lib/admin/types";
 import { TAGS } from "@/lib/catalog/tags";
 import { baseFrom, inheritPrice, toStored, type StoredPrice } from "@/lib/catalog/variant-base";
@@ -15,7 +15,21 @@ import { COLOR_KEY, syncImported, toOptions, typesOf, type VariantValues } from 
 import { connectDb } from "@/lib/db/connect";
 import { sendPriceDropAlerts, sendRestockAlerts } from "@/lib/alerts/restock";
 import { HttpError } from "@/lib/security/http";
-import { Attribute, Brand, Category, InventoryLog, Order, Product } from "@/models";
+import {
+  Attribute,
+  Brand,
+  Cart,
+  Category,
+  Coupon,
+  InventoryLog,
+  Post,
+  Product,
+  ProductCollection,
+  Promotion,
+  Review,
+  StockAlert,
+  User,
+} from "@/models";
 import { after } from "next/server";
 
 type Variant = {
@@ -222,23 +236,56 @@ export async function duplicateProductAction(id: string): Promise<AdminResult<{ 
   });
 }
 
-/** Products that were ever ordered are archived, never deleted: old orders and reports still point to them. */
-export async function deleteProductAction(id: string): Promise<AdminResult> {
+/**
+ * Deletes products for good, even ones that were ordered: past orders keep their own copy of the
+ * title, price and picture, so they still read correctly. Reviews and stock alerts go with the
+ * product, and it is taken out of bags, wishlists, collections, articles and coupon/promotion lists.
+ */
+export async function purgeProductsAction(input: unknown): Promise<AdminResult> {
   return guarded("products:edit", async ({ log }) => {
-    const key = parse(objectId, id);
-    const p = await Product.findById(key).lean();
-    if (!p) throw new HttpError(404, "That product no longer exists.");
-    if (p.variants.some((v) => v.reserved > 0)) throw new HttpError(409, "An unpaid order is holding this product.");
-    if (await Order.exists({ "items.product": key })) {
-      await Product.updateOne({ _id: key }, { status: "archived" });
-      await log("product.archive", { type: "product", id, label: p.title });
-      refresh([p.slug]);
-      return { ok: true, message: "This product has orders, so it was archived instead of deleted." };
-    }
-    await Product.deleteOne({ _id: key });
-    await log("product.delete", { type: "product", id, label: p.title }, { before: snapshot(p) });
-    refresh([p.slug]);
-    return { ok: true, message: "Product deleted." };
+    const { ids } = parse(purgeInput, input);
+    const keys = ids.map((id) => new Types.ObjectId(id));
+    const products = await Product.find({ _id: trusted({ $in: keys }) }).lean();
+    if (!products.length) throw new HttpError(404, "Those products no longer exist.");
+    const held = products.filter((p) => p.variants.some((v) => v.reserved > 0));
+    if (held.length)
+      throw new HttpError(
+        409,
+        `An unpaid order is holding ${held.map((p) => `“${p.title}”`).join(", ")}. Cancel or complete it first.`,
+      );
+    const gift = await Promotion.findOne({ "scope.gift.product": trusted({ $in: keys }) })
+      .select("name")
+      .lean();
+    if (gift)
+      throw new HttpError(
+        409,
+        `A product is the free gift in the promotion “${gift.name}”. Change that first.`,
+      );
+    const found = products.map((p) => p._id);
+    const $in = trusted({ $in: found });
+    const scope = {
+      "scope.products": $in,
+      "scope.excludeProducts": $in,
+      "scope.buyXGetY.getProducts": $in,
+    };
+    await Promise.all([
+      Product.deleteMany({ _id: $in }),
+      Review.deleteMany({ product: $in }),
+      StockAlert.deleteMany({ product: $in }),
+      Cart.updateMany({}, { $pull: { items: { product: $in }, savedForLater: { product: $in } } }),
+      User.updateMany({ wishlist: $in }, { $pull: { wishlist: $in } }),
+      ProductCollection.updateMany({ products: $in }, { $pull: { products: $in } }),
+      Post.updateMany({ relatedProducts: $in }, { $pull: { relatedProducts: $in } }),
+      Coupon.updateMany({}, { $pull: scope }),
+      Promotion.updateMany({}, { $pull: scope }),
+    ]);
+    for (const p of products)
+      await log("product.purge", { type: "product", id: String(p._id), label: p.title }, { before: snapshot(p) });
+    refresh(products.map((p) => p.slug));
+    return {
+      ok: true,
+      message: `Permanently deleted ${products.length} product${products.length === 1 ? "" : "s"}.`,
+    };
   });
 }
 

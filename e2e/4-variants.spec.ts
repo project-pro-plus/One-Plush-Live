@@ -92,7 +92,6 @@ test("staff add a variant type, use it on a product, and shoppers choose from it
   await expect(main.getByRole("button", { name: "60 ml" })).toHaveAttribute("aria-pressed", "true");
 
   // Editing a value warns, then changes the product. A value or type in use can't be removed.
-  page.on("dialog", (d) => d.accept());
   await page.goto(typeUrl);
   await expect(page.getByRole("note")).toContainText("the product variants that use it change too");
   await expect(page.getByRole("button", { name: "Delete" })).toHaveCount(0);
@@ -100,6 +99,7 @@ test("staff add a variant type, use it on a product, and shoppers choose from it
   await expect(page.getByRole("button", { name: "Remove Jumbo" })).toBeEnabled();
   await page.getByLabel("Value 1").fill("1.5");
   await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Save" }).click();
   await expect(page.getByText("The variants of 1 product were changed too.")).toBeVisible();
   await page.goto(`/p/${slug}`);
   await expect(main.getByRole("button", { name: "1.5 oz" })).toBeVisible();
@@ -112,6 +112,7 @@ test("staff add a variant type, use it on a product, and shoppers choose from it
   await expect(saved).toBeVisible();
   await page.goto(typeUrl);
   await page.getByRole("button", { name: "Delete" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
   await expect(page).toHaveURL(/variant-attributes$/);
   await expect(page.getByRole("link", { name: typeName })).toHaveCount(0);
 });
@@ -132,7 +133,7 @@ test("a new filter attribute works on products and in the shop", async ({ page }
 
   const products = ["fenty-beauty-pro-filtr-soft-matte-foundation", "charlotte-tilbury-hollywood-flawless-filter"];
   for (const [i, slug] of products.entries()) {
-    await page.goto(`/admin/products?q=${slug}`);
+    await page.goto(`/admin/products?status=all&q=${slug}`);
     await page.locator("tbody").getByRole("link").first().click();
     await page
       .getByRole("group", { name: `Coverage ${tag}` })

@@ -6,7 +6,8 @@ import { cn } from "cn";
 import { Btn, Notice, useAdminAction } from "@/components/admin/form";
 import { Badge, Table, td } from "@/components/admin/ui";
 import { control } from "@/components/admin/ui-classes";
-import { bulkProductsAction, importProductsAction } from "@/lib/actions/admin/products";
+import { alertDialog, confirmDialog } from "@/components/ui/confirm-dialog";
+import { bulkProductsAction, importProductsAction, purgeProductsAction } from "@/lib/actions/admin/products";
 import { formatCents } from "@/lib/format";
 
 export type ProductRow = {
@@ -29,6 +30,7 @@ export function ProductTable({ rows }: { rows: ProductRow[] }) {
   const [op, setOp] = useState("status:active");
   const [percent, setPercent] = useState("-10");
   const bulk = useAdminAction(bulkProductsAction);
+  const purge = useAdminAction(purgeProductsAction);
   const all = rows.length > 0 && sel.length === rows.length;
   const apply = () => {
     const [kind, arg] = op.split(":");
@@ -41,6 +43,32 @@ export function ProductTable({ rows }: { rows: ProductRow[] }) {
             ? { kind, percent: Number(percent) }
             : { kind, mode: arg };
     bulk.run({ ids: sel, op: payload }, (r) => r.ok && setSel([]));
+  };
+  const n = (k: number) => `${k} product${k === 1 ? "" : "s"}`;
+  const purgeSelected = async () => {
+    const names = rows.filter((r) => sel.includes(r.id)).map((r) => r.title);
+    const ok = await confirmDialog({
+      tone: "danger",
+      title: `Delete ${n(sel.length)}?`,
+      message: (
+        <>
+          <p>
+            This can’t be undone. Their reviews and stock alerts are deleted too, and they are taken out of bags,
+            wishlists, collections and promotions. Past orders keep their own copy of what was bought.
+          </p>
+          <ul className="mt-3 max-h-36 list-disc overflow-auto pl-5 text-ink">
+            {names.slice(0, 20).map((t, i) => (
+              <li key={i}>{t}</li>
+            ))}
+            {names.length > 20 && <li className="list-none text-taupe-strong">and {names.length - 20} more…</li>}
+          </ul>
+          <p className="mt-3">To hide a product but keep it, archive it instead.</p>
+        </>
+      ),
+      typeToConfirm: "DELETE",
+      confirmLabel: "Delete",
+    });
+    if (ok) purge.run({ ids: sel }, (r) => r.ok && setSel([]));
   };
   return (
     <>
@@ -80,18 +108,30 @@ export function ProductTable({ rows }: { rows: ProductRow[] }) {
             )}
             <Btn
               pending={bulk.pending}
-              onClick={() =>
-                op === "price:"
-                  ? window.confirm(`Change ${sel.length} products’ prices by ${percent}%?`) && apply()
-                  : apply()
+              onClick={async () =>
+                op !== "price:" ||
+                (await confirmDialog({
+                  title: `Change ${n(sel.length)}’ prices by ${percent}%?`,
+                  message: "Every variant’s price changes, rounded to the rupee.",
+                  confirmLabel: "Change prices",
+                }))
+                  ? apply()
+                  : undefined
               }
             >
               Apply
+            </Btn>
+            <Btn variant="danger" pending={purge.pending} onClick={purgeSelected} className="ml-auto">
+              Delete
+            </Btn>
+            <Btn variant="ghost" onClick={() => setSel([])}>
+              Clear
             </Btn>
           </>
         )}
       </div>
       <Notice result={bulk.result} />
+      <Notice result={purge.result} />
       <Table
         className="mt-3"
         head={[
@@ -181,7 +221,10 @@ export function ImportCsv() {
         onChange={async (e) => {
           const file = e.target.files?.[0];
           if (!file) return;
-          if (file.size > 5_000_000) return window.alert("That file is larger than 5 MB.");
+          if (file.size > 5_000_000) {
+            e.target.value = "";
+            return alertDialog({ title: "That file is too large", message: "Choose a CSV file of 5 MB or less." });
+          }
           imp.run(await file.text());
           e.target.value = "";
         }}

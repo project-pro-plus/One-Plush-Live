@@ -13,6 +13,7 @@ import {
 import { AlertCircle, CheckCircle2, Loader2 } from "lucide-react";
 import { cn } from "cn";
 import { control } from "@/components/admin/ui-classes";
+import { confirmDialog } from "@/components/ui/confirm-dialog";
 import type { AdminResult } from "@/lib/admin/types";
 
 /** Runs an admin action, shows its answer, and refreshes the page's data when it worked. */
@@ -181,10 +182,32 @@ export function Btn({
 /** A button that asks before doing something that can’t be undone. */
 export function ConfirmBtn({
   question,
+  detail,
+  confirmLabel,
+  tone,
   onConfirm,
   ...props
-}: { question: string; onConfirm: () => void } & Omit<ComponentProps<typeof Btn>, "onClick">) {
-  return <Btn {...props} onClick={() => window.confirm(question) && onConfirm()} />;
+}: {
+  question: string;
+  detail?: ReactNode;
+  confirmLabel?: string;
+  tone?: "default" | "danger";
+  onConfirm: () => void;
+} & Omit<ComponentProps<typeof Btn>, "onClick">) {
+  return (
+    <Btn
+      {...props}
+      onClick={async () => {
+        const ok = await confirmDialog({
+          title: question,
+          message: detail,
+          confirmLabel: confirmLabel ?? (typeof props.children === "string" ? props.children : "Confirm"),
+          tone: tone ?? (props.variant === "danger" ? "danger" : "default"),
+        });
+        if (ok) onConfirm();
+      }}
+    />
+  );
 }
 
 /**

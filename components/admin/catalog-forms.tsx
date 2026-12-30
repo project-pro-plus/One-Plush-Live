@@ -38,6 +38,7 @@ import {
 import { slugify } from "@/lib/admin/fields";
 import { COLOR_KEY, withUnit } from "@/lib/catalog/variant-types";
 import { control } from "@/components/admin/ui-classes";
+import { confirmDialog } from "@/components/ui/confirm-dialog";
 import type { MediaAsset } from "@/lib/media/url";
 
 type Img = MediaAsset | null;
@@ -374,12 +375,14 @@ export const AttributeForm = freshAfterCreate(function AttributeForm({
     const changed = now && (now.label !== old.label || (isColor && now.hex !== (old.hex ?? NEW_HEX)));
     return isVariant && changed && usage.byValue[old.value] ? [{ from: old.label, to: now.label }] : [];
   });
-  const submit = () => {
+  const submit = async () => {
     if (
       edited.length &&
-      !window.confirm(
-        `This also changes the variants of the products that use ${edited.map((e) => (e.from === e.to ? `“${e.from}”` : `“${e.from}” (now “${e.to}”)`)).join(", ")}. Save?`,
-      )
+      !(await confirmDialog({
+        title: "Change the products too?",
+        message: `This also changes the variants of the products that use ${edited.map((e) => (e.from === e.to ? `“${e.from}”` : `“${e.from}” (now “${e.to}”)`)).join(", ")}.`,
+        confirmLabel: "Save",
+      }))
     )
       return;
     save.run({ ...v, kind: initial.kind, position: initial.position, values }, (r) => {

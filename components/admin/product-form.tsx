@@ -8,7 +8,6 @@ import { cn } from "cn";
 import {
   Btn,
   Check,
-  ConfirmBtn,
   Input,
   Notice,
   Select,
@@ -24,7 +23,12 @@ import { SeoFields } from "@/components/admin/seo-fields";
 import { Panel } from "@/components/admin/ui";
 import { OptionField, type VariantType } from "@/components/admin/variant-fields";
 import { VideoField } from "@/components/admin/video-field";
-import { deleteProductAction, duplicateProductAction, saveProductAction } from "@/lib/actions/admin/products";
+import {
+  duplicateProductAction,
+  purgeProductsAction,
+  saveProductAction,
+} from "@/lib/actions/admin/products";
+import { confirmDialog } from "@/components/ui/confirm-dialog";
 import { slugify } from "@/lib/admin/fields";
 import { filterValue, type FilterAttribute } from "@/lib/catalog/filter-values";
 import { COLOR_KEY } from "@/lib/catalog/variant-types";
@@ -55,7 +59,7 @@ export const ProductEditor = freshAfterCreate(function ProductEditor({
   const [slugTouched, setSlugTouched] = useState(!!id);
   const save = useAdminAction((x: unknown) => saveProductAction(id, x));
   const dup = useAdminAction((x: string) => duplicateProductAction(x), { refresh: false });
-  const del = useAdminAction((x: string) => deleteProductAction(x), { refresh: false });
+  const purge = useAdminAction(purgeProductsAction, { refresh: false });
   const f = save.fieldError;
   const set = <K extends keyof ProductForm>(k: K, val: ProductForm[K]) => setV((p) => ({ ...p, [k]: val }));
   const setVariant = (i: number, patch: Partial<VariantForm>) =>
@@ -102,7 +106,7 @@ export const ProductEditor = freshAfterCreate(function ProductEditor({
 
   return (
     <div className="space-y-6">
-      <Notice result={save.result ?? dup.result ?? del.result} />
+      <Notice result={save.result ?? dup.result ?? purge.result} />
       <div className="grid gap-6 xl:grid-cols-[1fr_22rem]">
         <div className="min-w-0 space-y-6">
           <Panel title="Product">
@@ -515,14 +519,23 @@ export const ProductEditor = freshAfterCreate(function ProductEditor({
         <div className="flex gap-2">
           {id && (
             <>
-              <ConfirmBtn
+              <Btn
                 variant="danger"
-                pending={del.pending}
-                question="Delete this product? If it was ever ordered it is archived instead."
-                onConfirm={() => del.run(id, (r) => r.ok && router.replace("/admin/products"))}
+                pending={purge.pending}
+                onClick={async () => {
+                  const ok = await confirmDialog({
+                    tone: "danger",
+                    title: `Delete “${v.title || "this product"}”?`,
+                    message:
+                      "This can’t be undone, even if it was ordered. Its reviews and stock alerts are deleted too, and it is taken out of bags, wishlists, collections and promotions. Past orders keep their own copy of what was bought.",
+                    typeToConfirm: "DELETE",
+                    confirmLabel: "Delete",
+                  });
+                  if (ok) purge.run({ ids: [id] }, (r) => r.ok && router.replace("/admin/products"));
+                }}
               >
                 Delete
-              </ConfirmBtn>
+              </Btn>
               <Btn
                 variant="outline"
                 pending={dup.pending}

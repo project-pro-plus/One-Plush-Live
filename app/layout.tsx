@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Cormorant_Garamond, Manrope } from "next/font/google";
 import { cn } from "cn";
+import { DialogHost } from "@/components/ui/confirm-dialog";
 import { getSiteSettings } from "@/lib/config/site";
 import "./globals.css";
 
@@ -51,7 +52,10 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en-LK" className={cn(cormorant.variable, manrope.variable)}>
-      <body className="flex min-h-dvh flex-col">{children}</body>
+      <body className="flex min-h-dvh flex-col">
+        {children}
+        <DialogHost />
+      </body>
     </html>
   );
 }

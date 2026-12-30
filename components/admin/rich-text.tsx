@@ -5,6 +5,7 @@ import StarterKit from "@tiptap/starter-kit";
 import { Bold, Heading2, Heading3, Italic, Link2, List, ListOrdered, Quote, Redo2, Undo2 } from "lucide-react";
 import { useId } from "react";
 import { cn } from "cn";
+import { promptDialog } from "@/components/ui/confirm-dialog";
 
 /**
  * Rich text for descriptions, pages and journal posts. Only simple formatting is offered;
@@ -87,9 +88,16 @@ export function RichText({
       Icon: Link2,
       label: "Link",
       on: state?.link,
-      run: () => {
+      run: async () => {
         const prev = editor.getAttributes("link").href as string | undefined;
-        const href = window.prompt("Link address (https://… or /page)", prev ?? "");
+        const href = await promptDialog({
+          title: prev ? "Edit link" : "Add a link",
+          message: "Leave it empty to remove the link.",
+          label: "Link address",
+          placeholder: "https://… or /page",
+          defaultValue: prev ?? "",
+          confirmLabel: "Save link",
+        });
         if (href === null) return;
         if (!href) editor.chain().focus().unsetLink().run();
         else editor.chain().focus().extendMarkRange("link").setLink({ href }).run();
