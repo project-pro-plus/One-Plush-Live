@@ -181,7 +181,7 @@ suite("bag and checkout", () => {
     expect((await getCartView(o)).lines).toEqual([]);
   });
 
-  it("applies running offers: sale line, free gift from stock, and records them on the order", async () => {
+  it("applies running offers: sale line (older gift offers do nothing), and records them on the order", async () => {
     const p = await product({ stock: 3, price: 1000000 });
     const gift = await product({ stock: 1, price: 150000 });
     const only = { allProducts: false, products: [p.id] };
@@ -218,7 +218,7 @@ suite("bag and checkout", () => {
     await add(o, p.variantId, 2);
     const view = await getCartView(o);
     expect(view.promotions).toEqual([{ label: "Test sale", amountCents: 400000 }]);
-    expect(view.gift?.title).toBe("Serum " + gift.slug.split("-")[1]);
+    expect(view.gift).toBeNull();
     const r = await place(o);
     if (!r.ok) throw new Error(r.message);
     const order = (await Order.findOne({ "items.variantId": new Types.ObjectId(p.variantId) }).lean())!;
@@ -229,18 +229,10 @@ suite("bag and checkout", () => {
       deliveryCents: 0,
       totalCents: 1610000,
     });
-    expect(order.items.find((i) => i.isGift)).toMatchObject({ unitPriceCents: 0, lineTotalCents: 0, qty: 1 });
-    expect(order.discounts.map((d) => [d.kind, d.label, d.amountCents])).toEqual([
-      ["promotion", "Test sale", 400000],
-      ["promotion", "Test gift", 0],
-    ]);
+    expect(order.items.find((i) => i.isGift)).toBeUndefined();
+    expect(order.discounts.map((d) => [d.kind, d.label, d.amountCents])).toEqual([["promotion", "Test sale", 400000]]);
     expect(String(order.discounts[0].promotion)).toBe(String(sale._id));
-    expect(await variant(gift.id)).toMatchObject({ stock: 0 });
-    // Gift out of stock: the next bag gets no gift, and the order still goes through.
-    const o2 = guest();
-    await add(o2, p.variantId, 1);
-    await Promotion.updateOne({ name: "Test gift" }, { $set: { "gift.thresholdCents": 0 } });
-    expect((await getCartView(o2)).gift).toBeNull();
+    expect(await variant(gift.id)).toMatchObject({ stock: 1 });
   });
 
   it("creates one order for a repeated submit", async () => {

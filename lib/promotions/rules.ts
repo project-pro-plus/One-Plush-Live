@@ -29,21 +29,8 @@ export function toPromoRule(p: PromotionDoc & { _id: unknown }): PromoRule {
     discount: p.discount?.type
       ? { type: p.discount.type, value: p.discount.value ?? 0, maxCents: p.discount.maxCents ?? null }
       : null,
-    buyXGetY: p.buyXGetY?.buyQty
-      ? { buyQty: p.buyXGetY.buyQty, getQty: p.buyXGetY.getQty ?? 1, getPercentOff: p.buyXGetY.getPercentOff ?? 100 }
-      : null,
-    gift:
-      p.gift?.product && p.gift.variantId
-        ? {
-            thresholdCents: p.gift.thresholdCents ?? 0,
-            productId: String(p.gift.product),
-            variantId: String(p.gift.variantId),
-          }
-        : null,
-    tiers: (p.tiers ?? []).map((t) => ({ minSubtotalCents: t.minSubtotalCents, percent: t.percent ?? 0 })),
-    freeDeliveryMinCents: p.freeDeliveryMinCents ?? null,
+    minOrderCents: p.minOrderCents ?? null,
     endsAt: p.endsAt ? p.endsAt.toISOString() : null,
-    showCountdown: !!p.showCountdown,
   };
 }
 

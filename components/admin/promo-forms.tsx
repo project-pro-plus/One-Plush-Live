@@ -2,7 +2,6 @@
 
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
-import { Plus, Trash2 } from "lucide-react";
 import { Btn, Check, ConfirmBtn, Input, Notice, Select, useAdminAction } from "@/components/admin/form";
 import { ImageField } from "@/components/admin/image-field";
 import { Panel } from "@/components/admin/ui";
@@ -13,11 +12,11 @@ import {
   saveCouponAction,
   savePromotionAction,
 } from "@/lib/actions/admin/promotions";
-import { PROMO_KINDS, type ScopeInput } from "@/lib/admin/promo-schemas";
+import type { ScopeInput } from "@/lib/admin/promo-schemas";
 import type { MediaAsset } from "@/lib/media/url";
 
 export type Option = { id: string; label: string };
-export type ScopeOptions = { brands: Option[]; categories: Option[]; products: Option[]; giftVariants: Option[] };
+export type ScopeOptions = { brands: Option[]; categories: Option[]; products: Option[] };
 type Scope = Required<{ [K in keyof ScopeInput]: NonNullable<ScopeInput[K]> }>;
 
 /** Converts a datetime typed in Sri Lanka time to an ISO string. */
@@ -158,6 +157,51 @@ export function ScopeEditor({
   );
 }
 
+/** One product or category, with a filter box when the list is long. */
+function TargetPicker({
+  label,
+  options,
+  value,
+  onChange,
+  error,
+}: {
+  label: string;
+  options: Option[];
+  value: string;
+  onChange: (v: string) => void;
+  error?: string;
+}) {
+  const [q, setQ] = useState("");
+  const shown = useMemo(() => {
+    const t = q.trim().toLowerCase();
+    const list = t ? options.filter((o) => o.label.toLowerCase().includes(t)) : options;
+    const top = list.slice(0, 200);
+    const current = options.find((o) => o.id === value);
+    return current && !top.includes(current) ? [current, ...top] : top;
+  }, [options, q, value]);
+  return (
+    <div className="space-y-2">
+      {options.length > 12 && (
+        <input
+          className={control}
+          placeholder="Filter…"
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          aria-label={`Filter ${label}`}
+        />
+      )}
+      <Select label={label} value={value} error={error} onChange={(e) => onChange(e.target.value)}>
+        <option value="">Choose…</option>
+        {shown.map((o) => (
+          <option key={o.id} value={o.id}>
+            {o.label}
+          </option>
+        ))}
+      </Select>
+    </div>
+  );
+}
+
 function SaveBar({
   pending,
   onSave,
@@ -189,25 +233,22 @@ function SaveBar({
 
 export type PromotionValue = {
   name: string;
-  kind: keyof typeof PROMO_KINDS;
   active: boolean;
   startsAt: string;
   endsAt: string;
-  priority: string;
   combinable: boolean;
   scope: Scope;
   discountType: "percent" | "fixed";
   discountValue: string;
   discountMax: string;
-  buyQty: string;
-  getQty: string;
-  getPercentOff: string;
-  giftThreshold: string;
-  giftVariantId: string;
-  tiers: { min: string; percent: string }[];
-  freeDeliveryMin: string;
-  showCountdown: boolean;
-  banner: { title: string; subtitle: string; href: string; image: MediaAsset | null };
+  minOrder: string;
+  banner: {
+    title: string;
+    buttonLabel: string;
+    linkType: "shop" | "category" | "product";
+    linkId: string;
+    image: MediaAsset | null;
+  };
 };
 
 export function PromotionForm({
@@ -227,186 +268,54 @@ export function PromotionForm({
   const del = useAdminAction((x: string) => deletePromotionAction(x), { refresh: false });
   const f = save.fieldError;
   const set = <K extends keyof typeof v>(k: K, val: (typeof v)[K]) => setV((p) => ({ ...p, [k]: val }));
-  const money = v.kind === "sale" || v.kind === "flash_sale";
+  const b = v.banner;
+  const setBanner = (patch: Partial<PromotionValue["banner"]>) => set("banner", { ...b, ...patch });
   return (
     <div className="space-y-6">
       <Notice result={save.result ?? del.result} />
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="space-y-6">
           <Panel title="Offer">
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Input
-                label="Name"
-                value={v.name}
-                error={f("name")}
-                onChange={(e) => set("name", e.target.value)}
-                className="sm:col-span-2"
-                hint="Shown to shoppers in the bag, e.g. “Festive Fragrance Sale”."
-              />
+            <Input
+              label="Name"
+              value={v.name}
+              error={f("name")}
+              onChange={(e) => set("name", e.target.value)}
+              hint="Shown to shoppers in the bag, e.g. “Festive Fragrance Sale”."
+            />
+            <div className="mt-4 grid gap-4 sm:grid-cols-2">
               <Select
-                label="Type"
-                value={v.kind}
-                onChange={(e) => set("kind", e.target.value as PromotionValue["kind"])}
+                label="Discount"
+                value={v.discountType}
+                onChange={(e) => set("discountType", e.target.value as "percent" | "fixed")}
               >
-                {Object.entries(PROMO_KINDS).map(([k, label]) => (
-                  <option key={k} value={k}>
-                    {label}
-                  </option>
-                ))}
+                <option value="percent">Percent off</option>
+                <option value="fixed">Rupees off each item</option>
               </Select>
               <Input
-                label="Priority"
-                type="number"
-                min={0}
-                max={100}
-                value={v.priority}
-                onChange={(e) => set("priority", e.target.value)}
-                hint="Higher goes first when offers overlap."
+                label={v.discountType === "percent" ? "Percent" : "Rupees"}
+                inputMode="decimal"
+                value={v.discountValue}
+                error={f("discountValue")}
+                onChange={(e) => set("discountValue", e.target.value)}
+              />
+              <Input
+                label="Minimum order (Rs., optional)"
+                inputMode="decimal"
+                value={v.minOrder}
+                error={f("minOrder")}
+                onChange={(e) => set("minOrder", e.target.value)}
+                hint="The discount applies once the bag reaches this. Blank = any amount."
+              />
+              <Input
+                label="Most off per order (Rs., optional)"
+                inputMode="decimal"
+                value={v.discountMax}
+                error={f("discountMax")}
+                onChange={(e) => set("discountMax", e.target.value)}
+                hint="Blank = no limit."
               />
             </div>
-
-            {money && (
-              <div className="mt-4 grid gap-4 sm:grid-cols-3">
-                <Select
-                  label="Discount"
-                  value={v.discountType}
-                  onChange={(e) => set("discountType", e.target.value as "percent" | "fixed")}
-                >
-                  <option value="percent">Percent off</option>
-                  <option value="fixed">Rupees off each item</option>
-                </Select>
-                <Input
-                  label={v.discountType === "percent" ? "Percent" : "Rupees"}
-                  inputMode="decimal"
-                  value={v.discountValue}
-                  error={f("discountValue")}
-                  onChange={(e) => set("discountValue", e.target.value)}
-                />
-                <Input
-                  label="Most off per order (Rs., optional)"
-                  inputMode="decimal"
-                  value={v.discountMax}
-                  onChange={(e) => set("discountMax", e.target.value)}
-                />
-              </div>
-            )}
-            {v.kind === "buy_x_get_y" && (
-              <div className="mt-4 grid gap-4 sm:grid-cols-3">
-                <Input
-                  label="Buy"
-                  type="number"
-                  min={1}
-                  value={v.buyQty}
-                  onChange={(e) => set("buyQty", e.target.value)}
-                />
-                <Input
-                  label="Get"
-                  type="number"
-                  min={1}
-                  value={v.getQty}
-                  onChange={(e) => set("getQty", e.target.value)}
-                />
-                <Input
-                  label="% off what they get"
-                  type="number"
-                  min={1}
-                  max={100}
-                  value={v.getPercentOff}
-                  onChange={(e) => set("getPercentOff", e.target.value)}
-                  hint="100 = free"
-                />
-              </div>
-            )}
-            {v.kind === "gift_with_purchase" && (
-              <div className="mt-4 grid gap-4 sm:grid-cols-2">
-                <Input
-                  label="When the bag reaches (Rs.)"
-                  inputMode="decimal"
-                  value={v.giftThreshold}
-                  onChange={(e) => set("giftThreshold", e.target.value)}
-                />
-                <Select
-                  label="Free gift"
-                  value={v.giftVariantId}
-                  error={f("giftVariantId")}
-                  onChange={(e) => set("giftVariantId", e.target.value)}
-                >
-                  <option value="">Choose…</option>
-                  {options.giftVariants.map((o) => (
-                    <option key={o.id} value={o.id}>
-                      {o.label}
-                    </option>
-                  ))}
-                </Select>
-                <p className="text-xs text-taupe-strong sm:col-span-2">
-                  The gift is added only while it is in stock, and its stock goes down with each order.
-                </p>
-              </div>
-            )}
-            {v.kind === "tiered" && (
-              <div className="mt-4 space-y-2">
-                {v.tiers.map((t, i) => (
-                  <div key={i} className="flex items-end gap-2">
-                    <Input
-                      label="Spend at least (Rs.)"
-                      inputMode="decimal"
-                      value={t.min}
-                      onChange={(e) =>
-                        set(
-                          "tiers",
-                          v.tiers.map((x, j) => (j === i ? { ...x, min: e.target.value } : x)),
-                        )
-                      }
-                      className="flex-1"
-                    />
-                    <Input
-                      label="Save %"
-                      type="number"
-                      min={1}
-                      max={100}
-                      value={t.percent}
-                      onChange={(e) =>
-                        set(
-                          "tiers",
-                          v.tiers.map((x, j) => (j === i ? { ...x, percent: e.target.value } : x)),
-                        )
-                      }
-                      className="w-28"
-                    />
-                    <button
-                      type="button"
-                      aria-label="Remove tier"
-                      className="mb-1 p-2 text-taupe-strong hover:text-danger"
-                      onClick={() =>
-                        set(
-                          "tiers",
-                          v.tiers.filter((_, j) => j !== i),
-                        )
-                      }
-                    >
-                      <Trash2 className="size-4" aria-hidden="true" />
-                    </button>
-                  </div>
-                ))}
-                {f("tiers") && <p className="text-xs text-danger">{f("tiers")}</p>}
-                {v.tiers.length < 6 && (
-                  <Btn variant="outline" onClick={() => set("tiers", [...v.tiers, { min: "", percent: "" }])}>
-                    <Plus className="size-4" aria-hidden="true" /> Add tier
-                  </Btn>
-                )}
-              </div>
-            )}
-            {v.kind === "free_delivery" && (
-              <div className="mt-4">
-                <Input
-                  label="When the eligible items reach (Rs.)"
-                  inputMode="decimal"
-                  value={v.freeDeliveryMin}
-                  onChange={(e) => set("freeDeliveryMin", e.target.value)}
-                  hint="Leave blank for any amount. The store-wide free delivery threshold is in Settings."
-                />
-              </div>
-            )}
           </Panel>
 
           <Panel title="Products">
@@ -414,35 +323,53 @@ export function PromotionForm({
           </Panel>
 
           <Panel
-            title="Banner (optional)"
-            description="Used for the flash-sale strip on the home page and the countdown."
+            title="Home page banner"
+            description="Shown in the home page flash sale while the offer runs, when it has an end date. Several at once take turns in a slider, in the Offers list order."
           >
             <div className="grid gap-4 sm:grid-cols-2">
               <Input
-                label="Title"
-                value={v.banner.title}
-                onChange={(e) => set("banner", { ...v.banner, title: e.target.value })}
-              />
-              <Input
-                label="Subtitle"
-                value={v.banner.subtitle}
-                onChange={(e) => set("banner", { ...v.banner, subtitle: e.target.value })}
-              />
-              <Input
-                label="Link"
-                value={v.banner.href}
-                error={f("banner.href")}
-                placeholder="/offers"
-                onChange={(e) => set("banner", { ...v.banner, href: e.target.value })}
+                label="Title (optional)"
+                value={b.title}
+                onChange={(e) => setBanner({ title: e.target.value })}
+                hint="Put a word in *asterisks* for the gold italic. Empty = the offer name."
                 className="sm:col-span-2"
               />
+              <Input
+                label="Button text"
+                value={b.buttonLabel}
+                placeholder="Shop the sale"
+                onChange={(e) => setBanner({ buttonLabel: e.target.value })}
+              />
+              <Select
+                label="Button opens"
+                value={b.linkType}
+                onChange={(e) =>
+                  setBanner({ linkType: e.target.value as PromotionValue["banner"]["linkType"], linkId: "" })
+                }
+              >
+                <option value="shop">The shop (all products)</option>
+                <option value="category">A category</option>
+                <option value="product">A product</option>
+              </Select>
+              {b.linkType !== "shop" && (
+                <div className="sm:col-span-2">
+                  <TargetPicker
+                    key={b.linkType}
+                    label={b.linkType === "product" ? "Product" : "Category"}
+                    options={b.linkType === "product" ? options.products : options.categories}
+                    value={b.linkId}
+                    error={f("banner.linkId")}
+                    onChange={(linkId) => setBanner({ linkId })}
+                  />
+                </div>
+              )}
             </div>
             <div className="mt-4">
               <ImageField
-                label="Banner image — 3:1, e.g. 2400 × 800 px"
-                slot="promo-banner"
-                value={v.banner.image}
-                onChange={(img) => set("banner", { ...v.banner, image: img })}
+                label="Banner image — 4:3, e.g. 1600 × 1200 px"
+                slot="flash-sale"
+                value={b.image}
+                onChange={(image) => setBanner({ image })}
               />
             </div>
           </Panel>
@@ -460,28 +387,24 @@ export function PromotionForm({
                 onChange={(e) => set("startsAt", e.target.value)}
               />
               <Input
-                label={v.kind === "flash_sale" ? "Ends" : "Ends (optional)"}
+                label="Ends (optional)"
                 type="datetime-local"
                 value={v.endsAt}
                 error={f("endsAt")}
                 onChange={(e) => set("endsAt", e.target.value)}
-              />
-              <Check
-                label="Show a countdown (home page and product pages)"
-                checked={v.showCountdown}
-                onChange={(e) => set("showCountdown", e.target.checked)}
+                hint="With an end date, a countdown shows on the home page and product pages."
               />
             </div>
           </Panel>
-          <Panel title="Combining">
+          <Panel title="Discount codes">
             <Check
-              label="Can be combined with other offers and codes"
+              label="Can be used with discount codes"
               checked={v.combinable}
               onChange={(e) => set("combinable", e.target.checked)}
             />
             <p className="mt-2 text-xs text-taupe-strong">
-              Offers are tried from the highest priority down. One that can’t be combined is used alone: no other offer
-              or discount code applies with it.
+              Each item gets only one offer: the highest one in the Offers list that covers it. Move offers up or down
+              there to change which wins.
             </p>
           </Panel>
         </div>

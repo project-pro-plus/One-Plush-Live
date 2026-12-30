@@ -3,7 +3,6 @@ import { trusted } from "mongoose";
 import { categoryOptions } from "@/lib/admin/catalog";
 import type { CouponValue, PromotionValue, ScopeOptions } from "@/components/admin/promo-forms";
 import { Brand } from "@/models/Catalog";
-import { variantLabel } from "@/lib/catalog/variant-base";
 import type { CouponDoc, PromotionDoc } from "@/models/Commerce";
 import { Product } from "@/models/Product";
 
@@ -17,9 +16,7 @@ export async function scopeOptions(): Promise<ScopeOptions> {
     categoryOptions(),
     Product.find({ status: trusted({ $ne: "archived" }) })
       .sort({ brandName: 1, title: 1 })
-      .select(
-        "title brandName variants._id variants.name variants.color variants.size variants.options variants.active",
-      )
+      .select("title brandName")
       .limit(3000)
       .lean(),
   ]);
@@ -27,17 +24,6 @@ export async function scopeOptions(): Promise<ScopeOptions> {
     brands: brands.map((b) => ({ id: String(b._id), label: b.name })),
     categories: cats.map((c) => ({ id: c.id, label: c.label })),
     products: products.map((p) => ({ id: String(p._id), label: `${p.brandName} — ${p.title}` })),
-    giftVariants: products.flatMap((p) =>
-      p.variants
-        .filter((v) => v.active)
-        .map((v) => {
-          const name = variantLabel(v);
-          return {
-            id: String((v as { _id?: unknown })._id),
-            label: `${p.brandName} ${p.title}${name ? ` · ${name}` : ""}`,
-          };
-        }),
-    ),
   };
 }
 
@@ -57,30 +43,23 @@ export function promotionValue(
   img: (r: unknown) => PromotionValue["banner"]["image"],
 ): PromotionValue {
   const fixed = p?.discount?.type === "fixed";
+  const linkType = p?.banner?.linkId && p.banner.linkType ? p.banner.linkType : "shop";
   return {
     name: p?.name ?? "",
-    kind: p?.kind ?? "sale",
     active: p?.active ?? true,
     startsAt: local(p?.startsAt ?? new Date()),
     endsAt: local(p?.endsAt),
-    priority: String(p?.priority ?? 0),
     combinable: p?.combinable ?? false,
     scope: scopeValue(p?.scope),
     discountType: p?.discount?.type ?? "percent",
     discountValue: p?.discount?.value != null ? String(fixed ? p.discount.value / 100 : p.discount.value) : "",
     discountMax: rs(p?.discount?.maxCents),
-    buyQty: String(p?.buyXGetY?.buyQty ?? 2),
-    getQty: String(p?.buyXGetY?.getQty ?? 1),
-    getPercentOff: String(p?.buyXGetY?.getPercentOff ?? 100),
-    giftThreshold: rs(p?.gift?.thresholdCents ?? 0),
-    giftVariantId: p?.gift?.variantId ? String(p.gift.variantId) : "",
-    tiers: (p?.tiers ?? []).map((t) => ({ min: rs(t.minSubtotalCents), percent: String(t.percent ?? "") })),
-    freeDeliveryMin: rs(p?.freeDeliveryMinCents),
-    showCountdown: p?.showCountdown ?? false,
+    minOrder: rs(p?.minOrderCents),
     banner: {
       title: p?.banner?.title ?? "",
-      subtitle: p?.banner?.subtitle ?? "",
-      href: p?.banner?.href ?? "",
+      buttonLabel: p?.banner?.buttonLabel ?? "",
+      linkType,
+      linkId: linkType !== "shop" && p?.banner?.linkId ? String(p.banner.linkId) : "",
       image: img(p?.banner?.image),
     },
   };

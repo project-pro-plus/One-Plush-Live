@@ -15,7 +15,7 @@ import { RichTitle } from "@/components/content/rich-title";
 import { heroButtons } from "@/lib/content/hero";
 import { getBanners, getStoreContent } from "@/lib/content/site";
 import type { HomeSectionKey } from "@/lib/content/schemas";
-import { getFlashSale } from "@/lib/promotions/public";
+import { getFlashSales } from "@/lib/promotions/public";
 import { shopCategories } from "@/lib/demo/catalog";
 import { getBrands, getCategoryTree, getProductRail } from "@/lib/catalog/queries";
 import { JsonLd, storeLd } from "@/lib/seo/json-ld";
@@ -38,7 +38,7 @@ export default async function HomePage() {
     getStoreContent(),
     getBanners("hero"),
     getBanners("home_promo"),
-    getFlashSale(),
+    getFlashSales(),
   ]);
   const settings = content.settings;
 
@@ -87,15 +87,7 @@ export default async function HomePage() {
     brand_marquee: <BrandMarquee brands={brands} />,
     categories: <CategoryTiles categories={tiles} />,
     promo_banners: <PromoBanners banners={promoBanners} />,
-    flash_sale: flash && (
-      <PromoCountdown
-        eyebrow="Flash sale · Limited time"
-        title={<RichTitle text={flash.title} />}
-        body={flash.subtitle}
-        endsAt={flash.endsAt}
-        cta={{ label: "Shop the sale", href: flash.href }}
-      />
-    ),
+    flash_sale: flash.length > 0 && <PromoCountdown eyebrow="Flash sale · Limited time" sales={flash} />,
     best_sellers: (
       <section aria-labelledby="best-sellers" className="container-lux py-20 sm:py-28">
         <SectionHeading

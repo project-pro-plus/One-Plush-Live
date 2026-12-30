@@ -672,7 +672,7 @@ export async function getProduct(slug: string): Promise<ProductDetail | null> {
       ? {
           label: saleRule.label,
           endsAt: saleRule.endsAt ?? null,
-          countdown: !!saleRule.showCountdown && !!saleRule.endsAt,
+          countdown: !!saleRule.endsAt,
         }
       : null,
     shortDescription: p.shortDescription ?? "",

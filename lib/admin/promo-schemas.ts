@@ -1,6 +1,5 @@
 import { z } from "zod";
 import {
-  href,
   int,
   mediaAsset,
   objectId,
@@ -26,66 +25,38 @@ export const scopeInput = z.strictObject({
 });
 export type ScopeInput = z.input<typeof scopeInput>;
 
-const percent = z.coerce.number("Enter a number").min(1, "At least 1%").max(100, "At most 100%");
-
-export const PROMO_KINDS = {
-  sale: "Sale (price off products)",
-  flash_sale: "Flash sale (with countdown)",
-  tiered: "Spend & save (tiers)",
-  buy_x_get_y: "Buy X, get Y",
-  gift_with_purchase: "Free gift over a spend",
-  free_delivery: "Free delivery",
-} as const;
-
+/** Every offer is a sale: percent or rupees off the products it covers. */
 export const promotionInput = z
   .strictObject({
     name: requiredText(100, "Give the offer a name"),
-    kind: z.enum(Object.keys(PROMO_KINDS) as [keyof typeof PROMO_KINDS, ...(keyof typeof PROMO_KINDS)[]]),
     active: z.boolean().default(true),
     startsAt: z.coerce.date("Choose when it starts"),
     endsAt: optionalDate.default(null),
-    priority: int(0, 100).default(0),
     combinable: z.boolean().default(false),
     scope: scopeInput,
     discountType: z.enum(["percent", "fixed"]).default("percent"),
     /** Percent, or rupees off each item. */
     discountValue: z.coerce.number().min(0).max(100_000_000).default(0),
     discountMax: optionalRupees.default(null),
-    buyQty: int(1, 20).default(2),
-    getQty: int(1, 20).default(1),
-    getPercentOff: int(1, 100).default(100),
-    giftThreshold: rupees.default(0),
-    giftVariantId: z.union([objectId, z.literal("")]).default(""),
-    tiers: z
-      .array(z.strictObject({ min: rupees, percent }))
-      .max(6)
-      .default([]),
-    freeDeliveryMin: optionalRupees.default(null),
-    showCountdown: z.boolean().default(false),
+    minOrder: optionalRupees.default(null),
     banner: z
       .strictObject({
         title: text(100).default(""),
-        subtitle: text(160).default(""),
-        href: href.default(""),
+        buttonLabel: text(40).default(""),
+        linkType: z.enum(["shop", "category", "product"]).default("shop"),
+        linkId: z.union([objectId, z.literal("")]).default(""),
         image: mediaAsset.nullable().default(null),
       })
-      .default({ title: "", subtitle: "", href: "", image: null }),
+      .default({ title: "", buttonLabel: "", linkType: "shop", linkId: "", image: null }),
   })
   .superRefine((v, ctx) => {
     if (v.endsAt && v.endsAt <= v.startsAt)
       ctx.addIssue({ code: "custom", path: ["endsAt"], message: "Must be after the start" });
-    if (v.kind === "flash_sale" && !v.endsAt)
-      ctx.addIssue({ code: "custom", path: ["endsAt"], message: "A flash sale needs an end time" });
-    if (v.kind === "sale" || v.kind === "flash_sale") {
-      if (v.discountValue <= 0)
-        ctx.addIssue({ code: "custom", path: ["discountValue"], message: "Enter the discount" });
-      if (v.discountType === "percent" && v.discountValue > 90)
-        ctx.addIssue({ code: "custom", path: ["discountValue"], message: "At most 90%" });
-    }
-    if (v.kind === "tiered" && !v.tiers.length)
-      ctx.addIssue({ code: "custom", path: ["tiers"], message: "Add at least one tier" });
-    if (v.kind === "gift_with_purchase" && !v.giftVariantId)
-      ctx.addIssue({ code: "custom", path: ["giftVariantId"], message: "Choose the gift" });
+    if (v.discountValue <= 0) ctx.addIssue({ code: "custom", path: ["discountValue"], message: "Enter the discount" });
+    if (v.discountType === "percent" && v.discountValue > 90)
+      ctx.addIssue({ code: "custom", path: ["discountValue"], message: "At most 90%" });
+    if (v.banner.linkType !== "shop" && !v.banner.linkId)
+      ctx.addIssue({ code: "custom", path: ["banner", "linkId"], message: "Choose one, or pick “The shop”" });
   });
 export type PromotionInput = z.input<typeof promotionInput>;
 

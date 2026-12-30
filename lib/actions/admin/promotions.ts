@@ -7,9 +7,8 @@ import { couponInput, promotionInput } from "@/lib/admin/promo-schemas";
 import type { AdminResult } from "@/lib/admin/types";
 import { objectId, toImageRef } from "@/lib/admin/fields";
 import { TAGS } from "@/lib/catalog/tags";
-import { Coupon, CouponRedemption, Promotion } from "@/models/Commerce";
+import { Coupon, CouponRedemption, Promotion, PROMOTION_ORDER } from "@/models/Commerce";
 import { Order } from "@/models/Order";
-import { Product } from "@/models/Product";
 
 const oid = (ids: string[]) => ids.map((i) => new Types.ObjectId(i));
 const scopeDoc = (s: ReturnType<typeof promotionInput.parse>["scope"]) => ({
@@ -30,56 +29,49 @@ export async function savePromotionAction(id: string | null, input: unknown): Pr
   return guarded("promotions:edit", async ({ log }) => {
     if (id) parse(objectId, id);
     const d = parse(promotionInput, input);
-    let gift: { thresholdCents: number; product: Types.ObjectId; variantId: Types.ObjectId } | undefined;
-    if (d.kind === "gift_with_purchase") {
-      const p = await Product.findOne({ "variants._id": d.giftVariantId }).select("_id").lean();
-      if (!p) return fail("That gift product no longer exists.", { giftVariantId: "Choose the gift again" });
-      gift = { thresholdCents: d.giftThreshold, product: p._id, variantId: new Types.ObjectId(d.giftVariantId) };
-    }
+    const shop = d.banner.linkType === "shop";
+    // Every offer is a sale now: saving an older offer of another type turns it into one.
     const doc = {
       name: d.name,
-      kind: d.kind,
+      kind: "sale" as const,
       active: d.active,
       startsAt: d.startsAt,
       endsAt: d.endsAt ?? undefined,
-      priority: d.priority,
       combinable: d.combinable,
       scope: scopeDoc(d.scope),
-      discount:
-        d.kind === "sale" || d.kind === "flash_sale"
-          ? {
-              type: d.discountType,
-              value: d.discountType === "fixed" ? Math.round(d.discountValue * 100) : d.discountValue,
-              maxCents: d.discountMax ?? undefined,
-            }
-          : undefined,
-      buyXGetY:
-        d.kind === "buy_x_get_y" ? { buyQty: d.buyQty, getQty: d.getQty, getPercentOff: d.getPercentOff } : undefined,
-      gift,
-      tiers:
-        d.kind === "tiered"
-          ? d.tiers
-              .map((t) => ({ minSubtotalCents: t.min, percent: t.percent }))
-              .sort((a, b) => a.minSubtotalCents - b.minSubtotalCents)
-          : [],
-      freeDeliveryMinCents: d.kind === "free_delivery" ? (d.freeDeliveryMin ?? 0) : undefined,
-      showCountdown: d.showCountdown,
+      discount: {
+        type: d.discountType,
+        value: d.discountType === "fixed" ? Math.round(d.discountValue * 100) : d.discountValue,
+        maxCents: d.discountMax ?? undefined,
+      },
+      minOrderCents: d.minOrder ?? undefined,
+      tiers: [],
       banner: {
         title: d.banner.title,
-        subtitle: d.banner.subtitle,
-        href: d.banner.href,
+        buttonLabel: d.banner.buttonLabel,
+        linkType: d.banner.linkType,
+        linkId: shop ? undefined : new Types.ObjectId(d.banner.linkId),
         image: toImageRef(d.banner.image),
       },
+    };
+    // Clears what an older offer may still hold (other offer types, the countdown switch).
+    const unset: Record<string, 1> = {
+      buyXGetY: 1,
+      gift: 1,
+      freeDeliveryMinCents: 1,
+      showCountdown: 1,
+      ...(doc.endsAt ? {} : { endsAt: 1 }),
+      ...(doc.minOrderCents == null ? { minOrderCents: 1 } : {}),
     };
     const before = id ? await Promotion.findById(id).lean() : null;
     if (id && !before) return fail("That offer no longer exists.");
     const saved = id
       ? await Promotion.findByIdAndUpdate(
           id,
-          { $set: doc, ...(doc.endsAt ? {} : { $unset: { endsAt: 1 } }) },
+          { $set: doc, $unset: unset },
           { returnDocument: "after", runValidators: true },
         )
-      : await Promotion.create(doc);
+      : await Promotion.create({ ...doc, priority: await topPriority() }); // new offers go to the top of the list
     refresh();
     await log(
       id ? "promotion.update" : "promotion.create",
@@ -87,6 +79,34 @@ export async function savePromotionAction(id: string | null, input: unknown): Pr
       { before: snapshot(before), after: snapshot(doc) },
     );
     return { ok: true, message: "Offer saved.", data: { id: String(saved!._id) } };
+  });
+}
+
+/** One above the highest priority in use: the top of Admin → Offers. */
+async function topPriority() {
+  const top = await Promotion.findOne().sort({ priority: -1 }).select("priority").lean();
+  return (top?.priority ?? 0) + 1;
+}
+
+/**
+ * Moves an offer one place up or down in Admin → Offers. The list order is the priority:
+ * the offer higher up wins on any item both cover. Renumbers the whole list so ties disappear.
+ */
+export async function movePromotionAction(id: string, direction: "up" | "down"): Promise<AdminResult> {
+  return guarded("promotions:edit", async ({ log }) => {
+    parse(objectId, id);
+    const list = await Promotion.find().sort(PROMOTION_ORDER).select("_id name").lean();
+    const i = list.findIndex((p) => String(p._id) === id);
+    if (i < 0) return fail("That offer no longer exists.");
+    const j = direction === "up" ? i - 1 : i + 1;
+    if (j < 0 || j >= list.length) return { ok: true, message: "Already at the " + (j < 0 ? "top." : "bottom.") };
+    [list[i], list[j]] = [list[j], list[i]];
+    await Promotion.bulkWrite(
+      list.map((p, k) => ({ updateOne: { filter: { _id: p._id }, update: { $set: { priority: list.length - k } } } })),
+    );
+    refresh();
+    await log("promotion.move", { type: "promotion", id, label: list[j].name }, { after: { direction } });
+    return { ok: true, message: "Order saved." };
   });
 }
 

@@ -117,6 +117,7 @@ export const CouponRedemption =
 const promotionSchema = new Schema(
   {
     name: { type: String, required: true, maxlength: 100 },
+    // Only "sale" is made now; the other kinds are older offers that no longer do anything.
     kind: {
       type: String,
       required: true,
@@ -133,6 +134,8 @@ const promotionSchema = new Schema(
       value: Number,
       maxCents: cents(false),
     },
+    /** The bag must reach this before the sale applies (optional). */
+    minOrderCents: cents(false),
     buyXGetY: {
       buyQty: Number,
       getQty: Number,
@@ -146,8 +149,17 @@ const promotionSchema = new Schema(
     },
     tiers: [{ _id: false, minSubtotalCents: cents(), percent: { type: Number, min: 1, max: 100 } }],
     freeDeliveryMinCents: cents(false),
-    showCountdown: { type: Boolean, default: false },
-    banner: { title: String, subtitle: String, href: String, image: imageRefSchema }, // slot: promo-banner (3:1)
+    showCountdown: { type: Boolean, default: false }, // no longer used: an end date shows the countdown
+    banner: {
+      title: String,
+      subtitle: String,
+      href: String,
+      // The home page flash sale button: the shop, a category or a product.
+      buttonLabel: String,
+      linkType: { type: String, enum: ["shop", "product", "category"] },
+      linkId: Schema.Types.ObjectId,
+      image: imageRefSchema, // slot: flash-sale (4:3), older ones promo-banner (3:1)
+    },
     stats: {
       uses: { type: Number, default: 0 },
       revenueCents: { ...cents(), default: 0 },
@@ -158,6 +170,8 @@ const promotionSchema = new Schema(
 );
 promotionSchema.index({ active: 1, startsAt: 1, endsAt: 1 });
 export type PromotionDoc = InferSchemaType<typeof promotionSchema>;
+/** Admin → Offers order = priority, highest first (newest first on a tie). */
+export const PROMOTION_ORDER = { priority: -1, createdAt: -1, _id: -1 } as const;
 export const Promotion = (models.Promotion as Model<PromotionDoc>) || model<PromotionDoc>("Promotion", promotionSchema);
 
 /* ───────────────────────────── Review ───────────────────────────── */

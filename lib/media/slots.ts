@@ -22,6 +22,7 @@ export type SlotId =
   | "brand-logo"
   | "brand-banner"
   | "promo-banner"
+  | "flash-sale"
   | "menu-promo"
   | "editorial"
   | "post-cover"
@@ -220,6 +221,22 @@ export const UPLOAD_SLOTS: Record<SlotId, UploadSlot> = {
     alpha: false,
     folder: "promotions",
     tips: ["Don’t bake text into the image — add the headline in the banner fields instead", ...PHOTO_TIPS],
+    multiple: false,
+  },
+  "flash-sale": {
+    id: "flash-sale",
+    label: "Flash sale banner",
+    usedFor: "Picture beside the countdown in the home page flash sale",
+    ratio: [4, 3],
+    ratioLabel: "4:3 landscape",
+    recommended: { width: 1600, height: 1200 },
+    minimum: { width: 1080, height: 810 },
+    fit: "cover",
+    maxWidth: 1440,
+    quality: 80,
+    alpha: false,
+    folder: "promotions",
+    tips: ["Don’t bake text into the image — the title and countdown sit beside it", ...PHOTO_TIPS],
     multiple: false,
   },
   "menu-promo": {

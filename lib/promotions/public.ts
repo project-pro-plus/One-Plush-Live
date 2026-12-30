@@ -1,37 +1,74 @@
 import "server-only";
 import { cacheLife, cacheTag } from "next/cache";
+import { trusted } from "mongoose";
 import { TAGS } from "@/lib/catalog/tags";
 import { connectDb, isDbConfigured } from "@/lib/db/connect";
 import { toAsset, type ImageRef } from "@/lib/media/ref";
 import type { MediaAsset } from "@/lib/media/url";
-import { Promotion } from "@/models/Commerce";
+import { Category } from "@/models/Catalog";
+import { Promotion, PROMOTION_ORDER } from "@/models/Commerce";
+import { Product } from "@/models/Product";
 
 export type FlashSale = {
   id: string;
   title: string;
-  subtitle: string;
-  href: string;
   endsAt: string;
+  cta: { label: string; href: string };
   image: MediaAsset | null;
 };
 
-/** The running promotion with a countdown, if any (the one ending soonest). */
-export async function getFlashSale(): Promise<FlashSale | null> {
+/**
+ * Running offers with an end date (so a countdown), in the Admin → Offers order: the home page shows them
+ * as a slider, one sale per slide. The button opens the product or category picked in
+ * the admin, else the shop (an older offer's free-text link, if it has one).
+ */
+export async function getFlashSales(): Promise<FlashSale[]> {
   "use cache";
-  cacheTag(TAGS.promotions);
+  cacheTag(TAGS.promotions, TAGS.products, TAGS.categories);
   cacheLife("minutes");
-  if (!isDbConfigured()) return null;
+  if (!isDbConfigured()) return [];
   await connectDb();
   const now = new Date();
-  const list = await Promotion.find({ active: true, showCountdown: true }).sort({ endsAt: 1 }).lean();
-  const p = list.find((x) => x.startsAt <= now && x.endsAt && x.endsAt > now);
-  if (!p?.endsAt) return null;
-  return {
-    id: String(p._id),
-    title: p.banner?.title || p.name,
-    subtitle: p.banner?.subtitle ?? "",
-    href: p.banner?.href || "/offers",
-    endsAt: p.endsAt.toISOString(),
-    image: toAsset(p.banner?.image as ImageRef | undefined),
-  };
+  const list = (
+    await Promotion.find({
+      active: true,
+      kind: trusted({ $in: ["sale", "flash_sale"] }),
+      endsAt: trusted({ $gt: new Date() }),
+    })
+      .sort(PROMOTION_ORDER)
+      .limit(50)
+      .lean()
+  )
+    .filter((p) => p.startsAt <= now && p.endsAt && p.endsAt > now)
+    .slice(0, 8);
+  if (!list.length) return [];
+
+  const pick = (type: "product" | "category") =>
+    list.filter((p) => p.banner?.linkType === type && p.banner.linkId).map((p) => p.banner!.linkId!);
+  const [products, categories] = await Promise.all([
+    Product.find({ _id: trusted({ $in: pick("product") }), status: "active" })
+      .select("slug")
+      .lean(),
+    Category.find({ _id: trusted({ $in: pick("category") }), active: true })
+      .select("path")
+      .lean(),
+  ]);
+  const productHref = new Map(products.map((p) => [String(p._id), `/p/${p.slug}`]));
+  const categoryHref = new Map(categories.map((c) => [String(c._id), `/c/${c.path}`]));
+
+  return list.map((p) => {
+    const b = p.banner;
+    const id = b?.linkId ? String(b.linkId) : "";
+    const href =
+      (b?.linkType === "product" ? productHref.get(id) : b?.linkType === "category" ? categoryHref.get(id) : null) ||
+      (b?.linkType === "shop" ? "/shop" : b?.href) ||
+      "/shop";
+    return {
+      id: String(p._id),
+      title: b?.title || p.name,
+      endsAt: p.endsAt!.toISOString(),
+      cta: { label: b?.buttonLabel?.trim() || "Shop the sale", href },
+      image: toAsset(b?.image as ImageRef | undefined),
+    };
+  });
 }
