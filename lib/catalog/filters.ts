@@ -43,7 +43,7 @@ export type Filters = {
 export type Scope = {
   categoryPath?: string;
   brandSlug?: string;
-  flag?: "new" | "best" | "sale" | "preorder";
+  flag?: "new" | "best" | "sale" | "preorder" | "ready";
   q?: string;
   /** A hand-picked collection (Admin → Catalogue → Collections). */
   collectionId?: string;

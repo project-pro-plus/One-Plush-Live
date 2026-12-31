@@ -46,7 +46,7 @@ export const HOME_SECTIONS = {
   promo_banners: "Promo banners",
   flash_sale: "Flash sale countdown",
   best_sellers: "Best sellers",
-  ritual_edit: "The Ritual Edit (journal)",
+  ritual_edit: "About us (short)",
   delivery_modes: "Ready to dispatch / Pre-order",
   new_arrivals: "New arrivals",
   trust: "Why ONE PLUSH",

@@ -8,7 +8,7 @@ import { HomeLoader } from "@/components/home/home-loader";
 import { ProductCarousel } from "@/components/home/product-carousel";
 import { PromoCountdown } from "@/components/home/promo-countdown";
 import { SectionHeading } from "@/components/home/section-heading";
-import { BrandGrid, DeliveryModes, NewsletterSection, RitualEdit, TrustPoints } from "@/components/home/sections";
+import { AboutTeaser, BrandGrid, DeliveryModes, NewsletterSection, TrustPoints } from "@/components/home/sections";
 import { whatsappLink } from "@/lib/config/site";
 import { PromoBanners } from "@/components/home/promo-banners";
 import { RichTitle } from "@/components/content/rich-title";
@@ -76,9 +76,9 @@ export default async function HomePage() {
         body: "Authentic skincare, makeup and fragrance from the world’s most-loved houses — chosen by hand, delivered across Sri Lanka.",
         video: HERO_VIDEO,
         buttons: [
-          { label: "Shop Best Sellers", href: "/best-sellers" },
-          { label: "Shop Gifts & Sets", href: "/c/gifts-sets" },
-          { label: "Shop Pre-Order", href: "/pre-order" },
+          { label: "View collection", href: "/shop" },
+          { label: "New arrivals", href: "/new-in" },
+          { label: "Top collection", href: "/best-sellers" },
         ],
       };
 
@@ -103,7 +103,14 @@ export default async function HomePage() {
         <ProductCarousel products={bestSellers} label="Best sellers" />
       </section>
     ),
-    ritual_edit: <RitualEdit />,
+    // The old "Ritual Edit" slot (kept as a key so saved section orders still work) is now About us.
+    ritual_edit: (
+      <AboutTeaser
+        mapUrl={settings.location.mapUrl}
+        address={settings.location.address}
+        hours={settings.location.hours}
+      />
+    ),
     delivery_modes: (
       <DeliveryModes readyDays={settings.readyToDispatchDays} preOrderDays={settings.preOrderEtaWorkingDays} />
     ),

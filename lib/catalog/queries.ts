@@ -347,6 +347,7 @@ export async function getListing(scope: Scope, f: Filters): Promise<ListingResul
   if (scope.flag === "best") base["flags.bestSeller"] = true;
   if (scope.flag === "sale") base.onSale = true;
   if (scope.flag === "preorder") base.availability = "preorder";
+  if (scope.flag === "ready") base.availability = "ready";
   if (scope.collectionId) {
     if (!/^[a-f0-9]{24}$/.test(scope.collectionId)) return EMPTY;
     base.collections = new Types.ObjectId(scope.collectionId);
